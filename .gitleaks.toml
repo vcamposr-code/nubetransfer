@@ -1,0 +1,23 @@
+title = "nubetransfer-gitleaks"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "jdbc-password-en-url"
+description = "Contrasena embebida en una URL JDBC/PostgreSQL"
+regex = '''(?i)(jdbc:postgresql|postgres(ql)?)://[^\s:/]+:[^\s@/]+@'''
+tags = ["password", "db"]
+
+[[rules]]
+id = "spring-datasource-password"
+description = "spring.datasource.password con valor literal"
+regex = '''(?i)spring\.datasource\.password\s*[=:]\s*(?:[^\s$\{][^\s]{3,})'''
+tags = ["password", "spring"]
+
+[allowlist]
+description = "Archivos de ejemplo sin valores reales"
+paths = [
+  '''\.env\.example$''',
+  '''\.gitleaks\.toml$''',
+]
