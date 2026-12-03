@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "VerCostosYPresupuestos", "Effect": "Allow",
+      "Action": ["ce:GetCostAndUsage", "ce:GetCostForecast", "budgets:ViewBudget",
+                 "billing:GetBillingData", "billing:GetBillingDetails", "freetier:GetFreeTierUsage"],
+      "Resource": "*" },
+    { "Sid": "ConsolidarEvidenciasEInforme", "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::nubetransfer-evidencias-ACCOUNT_ID",
+                   "arn:aws:s3:::nubetransfer-evidencias-ACCOUNT_ID/evidencias/*",
+                   "arn:aws:s3:::nubetransfer-evidencias-ACCOUNT_ID/docs/*"] }
+  ]
+}

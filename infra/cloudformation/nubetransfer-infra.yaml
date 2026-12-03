@@ -1,0 +1,915 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  NubeTransfer (Cloud Banking Lab UTEM) - Infraestructura y controles de seguridad.
+  VPC con subred publica, privada de app y 2 privadas de BD; Security Groups encadenados;
+  rol IAM de privilegio minimo; S3 de evidencias privado y cifrado; SQS + DLQ cifradas;
+  CloudWatch Logs con retencion; RDS PostgreSQL privado y cifrado; EC2 Gateway (Nginx) y EC2 App.
+  Responsable: Cloud Security Engineer. Datos 100% ficticios.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: "Proyecto" }
+        Parameters: [ProjectName]
+      - Label: { default: "Costos y entorno (Learner Lab o cuenta propia)" }
+        Parameters: [UseLabRole, LabInstanceProfileName, CreateNatGateway, CreateRds]
+      - Label: { default: "Acceso administrativo" }
+        Parameters: [AdminCidr, KeyName]
+      - Label: { default: "Computo" }
+        Parameters: [AppInstanceType, GatewayInstanceType, LatestAmiId]
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: nubetransfer
+    AllowedPattern: "^[a-z][a-z0-9-]{2,20}$"
+    Description: Prefijo de nombres (minusculas). Tambien es la ruta de SSM /<ProjectName>/...
+
+  UseLabRole:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: >
+      "true" si usan AWS Academy Learner Lab (no permite crear roles IAM; se usa LabInstanceProfile).
+      "false" en cuenta propia: se crea el rol de privilegio minimo de infra/iam/.
+
+  LabInstanceProfileName:
+    Type: String
+    Default: LabInstanceProfile
+    Description: Perfil de instancia del Learner Lab (solo si UseLabRole=true).
+
+  CreateNatGateway:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >
+      "true": EC2 App en subred privada y sale por NAT (~US$1/dia).
+      "false" (ahorro): EC2 App en subred publica, pero SIN ninguna regla de entrada desde Internet
+      (solo desde sg-gateway). Decision de costo documentada en el informe.
+
+  CreateRds:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Crear RDS PostgreSQL privado (requiere el parametro SSM /<ProjectName>/db/master/password).
+
+  AdminCidr:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$"
+    Description: >
+      IP del equipo en formato x.x.x.x/32 para SSH al Gateway. Vacio = sin SSH (recomendado:
+      usar SSM Session Manager).
+
+  KeyName:
+    Type: String
+    Default: ""
+    Description: Key pair EC2 opcional (vacio = sin llave, acceso por SSM Session Manager).
+
+  AppInstanceType:
+    Type: String
+    Default: m7i-flex.large
+    AllowedValues: [m7i-flex.large, c7i-flex.large, t3.small, t3.medium]
+    Description: >
+      m7i-flex.large (2 vCPU, 8 GB) entra en el plan gratuito de AWS y alcanza para 3 JVM.
+      t3.small (2 GB) tambien es elegible, pero exige -Xmx256m por servicio.
+
+  GatewayInstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small]
+
+  LatestAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  CreateRole: !Equals [!Ref UseLabRole, "false"]
+  UseNat: !Equals [!Ref CreateNatGateway, "true"]
+  WithRds: !Equals [!Ref CreateRds, "true"]
+  HasAdminCidr: !Not [!Equals [!Ref AdminCidr, ""]]
+  HasKey: !Not [!Equals [!Ref KeyName, ""]]
+
+Resources:
+  # ---------------------------------------------------------------- RED
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-vpc" }]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-igw" }]
+
+  VpcGatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Vpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false # la IP publica se asigna solo a la instancia que la necesita
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-publica-a" }]
+
+  PrivateAppSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-privada-app-a" }]
+
+  PrivateDbSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.3.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-privada-bd-a" }]
+
+  PrivateDbSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.4.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      MapPublicIpOnLaunch: false
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-privada-bd-b" }]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-rt-publica" }]
+
+  PublicDefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: VpcGatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicSubnetRta:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRouteTable
+
+  NatEip:
+    Type: AWS::EC2::EIP
+    Condition: UseNat
+    DependsOn: VpcGatewayAttachment
+    Properties:
+      Domain: vpc
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-nat-eip" }]
+
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    Condition: UseNat
+    Properties:
+      AllocationId: !GetAtt NatEip.AllocationId
+      SubnetId: !Ref PublicSubnet
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-nat" }]
+
+  # Subred privada de app: salida a Internet solo por NAT (sin entrada desde Internet)
+  PrivateAppRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-rt-privada-app" }]
+
+  PrivateAppNatRoute:
+    Type: AWS::EC2::Route
+    Condition: UseNat
+    Properties:
+      RouteTableId: !Ref PrivateAppRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+
+  PrivateAppSubnetRta:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateAppSubnet
+      RouteTableId: !Ref PrivateAppRouteTable
+
+  # Subredes de BD: aisladas, sin ninguna ruta a Internet (ni IGW ni NAT)
+  DbRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-rt-bd-aislada" }]
+
+  DbSubnetARta:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateDbSubnetA
+      RouteTableId: !Ref DbRouteTable
+
+  DbSubnetBRta:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateDbSubnetB
+      RouteTableId: !Ref DbRouteTable
+
+  # S3 Gateway Endpoint (gratis): trafico a S3 sin pasar por NAT ni Internet.
+  # La politica del endpoint solo permite el bucket de evidencias y los repos de Amazon Linux (dnf).
+  S3GatewayEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      VpcEndpointType: Gateway
+      RouteTableIds: [!Ref PublicRouteTable, !Ref PrivateAppRouteTable]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: BucketEvidencias
+            Effect: Allow
+            Principal: "*"
+            Action: ["s3:GetObject", "s3:PutObject", "s3:ListBucket"]
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${ProjectName}-evidencias-${AWS::AccountId}"
+              - !Sub "arn:${AWS::Partition}:s3:::${ProjectName}-evidencias-${AWS::AccountId}/*"
+          - Sid: CapasDeImagenesDockerHub
+            # Docker Hub entrega las capas de las imagenes desde este bucket S3 de us-east-1,
+            # y ese trafico pasa por el endpoint: sin esta regla "docker pull" falla con AccessDenied.
+            Effect: Allow
+            Principal: "*"
+            Action: ["s3:GetObject"]
+            Resource: !Sub "arn:${AWS::Partition}:s3:::docker-images-prod/*"
+          - Sid: RepositoriosAmazonLinux
+            Effect: Allow
+            Principal: "*"
+            Action: ["s3:GetObject"]
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::al2023-repos-${AWS::Region}-*/*"
+              - !Sub "arn:${AWS::Partition}:s3:::amazonlinux-2-repos-${AWS::Region}/*"
+
+  # ------------------------------------------------------- SECURITY GROUPS
+  # Cadena: Internet -> sg-gateway -> sg-app -> sg-rds. Solo el gateway acepta 0.0.0.0/0.
+  GatewaySecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${ProjectName}-sg-gateway"
+      GroupDescription: Entrada unica publica (Nginx). HTTP/HTTPS desde Internet.
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: "HTTP publico al gateway" }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS publico (si se agrega certificado)" }
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS saliente: dnf, Docker Hub, SSM, CloudWatch" }
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-sg-gateway" }]
+
+  GatewaySshIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: HasAdminCidr
+    Properties:
+      GroupId: !Ref GatewaySecurityGroup
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      CidrIp: !Ref AdminCidr
+      Description: SSH solo desde la IP del equipo (/32)
+
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${ProjectName}-sg-app"
+      GroupDescription: Microservicios. Entrada solo desde sg-gateway. Sin entrada desde Internet.
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS saliente: SQS, SSM, CloudWatch, S3, imagenes Docker" }
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-sg-app" }]
+
+  RdsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${ProjectName}-sg-rds"
+      GroupDescription: PostgreSQL. Entrada 5432 solo desde sg-app. Sin salida.
+      VpcId: !Ref Vpc
+      SecurityGroupEgress:
+        # Truco estandar para dejar el SG sin salida efectiva (elimina la regla "all" por defecto)
+        - { IpProtocol: "-1", CidrIp: 127.0.0.1/32, Description: "Sin salida" }
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-sg-rds" }]
+
+  GatewayToAppEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref GatewaySecurityGroup
+      IpProtocol: tcp
+      FromPort: 8081
+      ToPort: 8083
+      DestinationSecurityGroupId: !Ref AppSecurityGroup
+      Description: Nginx hacia los microservicios
+
+  AppFromGatewayIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref AppSecurityGroup
+      IpProtocol: tcp
+      FromPort: 8081
+      ToPort: 8083
+      SourceSecurityGroupId: !Ref GatewaySecurityGroup
+      Description: Solo el gateway llega a 8081-8083 (referencia a SG, no a IP)
+
+  AppToRdsEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref AppSecurityGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      DestinationSecurityGroupId: !Ref RdsSecurityGroup
+      Description: Microservicios hacia PostgreSQL
+
+  RdsFromAppIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref RdsSecurityGroup
+      IpProtocol: tcp
+      FromPort: 5432
+      ToPort: 5432
+      SourceSecurityGroupId: !Ref AppSecurityGroup
+      Description: Solo sg-app llega a PostgreSQL
+
+  # ------------------------------------------------------------- S3
+  EvidenciasBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "${ProjectName}-evidencias-${AWS::AccountId}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+            BucketKeyEnabled: true
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: limpiar-versiones-antiguas
+            Status: Enabled
+            NoncurrentVersionExpiration: { NoncurrentDays: 30 }
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-evidencias" }]
+
+  EvidenciasBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref EvidenciasBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: DenegarSinTLS
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt EvidenciasBucket.Arn
+              - !Sub "${EvidenciasBucket.Arn}/*"
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+
+  # ------------------------------------------------------------- SQS
+  EventosDlq:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: transferencias-eventos-dlq
+      MessageRetentionPeriod: 1209600 # 14 dias para revisar mensajes fallidos
+      SqsManagedSseEnabled: true
+
+  EventosQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: transferencias-eventos
+      VisibilityTimeout: 30
+      MessageRetentionPeriod: 345600 # 4 dias
+      ReceiveMessageWaitTimeSeconds: 10 # long polling
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt EventosDlq.Arn
+        maxReceiveCount: 3
+
+  ColasPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref EventosQueue, !Ref EventosDlq]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          # SQS exige exactamente un recurso por sentencia
+          - Sid: DenegarSinTLSCola
+            Effect: Deny
+            Principal: "*"
+            Action: "sqs:*"
+            Resource: !GetAtt EventosQueue.Arn
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+          - Sid: DenegarSinTLSDlq
+            Effect: Deny
+            Principal: "*"
+            Action: "sqs:*"
+            Resource: !GetAtt EventosDlq.Arn
+            Condition:
+              Bool: { "aws:SecureTransport": "false" }
+
+  # ------------------------------------------------------- CLOUDWATCH
+  LogGroupGateway:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/${ProjectName}/gateway", RetentionInDays: 7 }
+  LogGroupCuentas:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/${ProjectName}/cuentas-service", RetentionInDays: 7 }
+  LogGroupTransferencias:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/${ProjectName}/transferencias-service", RetentionInDays: 7 }
+  LogGroupAuditoria:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: !Sub "/${ProjectName}/auditoria-service", RetentionInDays: 7 }
+
+  QuerySagaPorTransferencia:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: !Sub "${ProjectName}/01-saga-por-transferId"
+      LogGroupNames: [!Ref LogGroupTransferencias, !Ref LogGroupCuentas, !Ref LogGroupAuditoria]
+      QueryString: |
+        fields @timestamp, @logStream, level, estado, correlationId, message
+        | filter transferId = "REEMPLAZAR-TRANSFER-ID"
+        | sort @timestamp asc
+        | limit 200
+
+  QueryRecorridoPorCorrelationId:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: !Sub "${ProjectName}/02-recorrido-por-correlationId"
+      LogGroupNames: [!Ref LogGroupGateway, !Ref LogGroupTransferencias, !Ref LogGroupCuentas, !Ref LogGroupAuditoria]
+      QueryString: |
+        fields @timestamp, @log, @logStream, @message
+        | filter correlationId = "REEMPLAZAR-CORRELATION-ID"
+        | sort @timestamp asc
+        | limit 200
+
+  QueryInternalBloqueado:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: !Sub "${ProjectName}/03-intentos-internal-bloqueados"
+      LogGroupNames: [!Ref LogGroupGateway]
+      QueryString: |
+        fields @timestamp, remote_addr, method, uri, status, correlationId
+        | filter status = 403 and uri like /(?i)internal/
+        | sort @timestamp desc
+        | limit 100
+
+  QueryErroresPorServicio:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: !Sub "${ProjectName}/04-errores-por-servicio"
+      LogGroupNames: [!Ref LogGroupTransferencias, !Ref LogGroupCuentas, !Ref LogGroupAuditoria]
+      QueryString: |
+        filter level = "ERROR" or level = "WARN"
+        | stats count(*) as total by @log, level
+        | sort total desc
+
+  QueryCircuitBreaker:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: !Sub "${ProjectName}/05-circuit-breaker-transiciones"
+      LogGroupNames: [!Ref LogGroupTransferencias]
+      QueryString: |
+        fields @timestamp, @message
+        | filter @message like /(?i)circuit/ and @message like /OPEN|HALF_OPEN|CLOSED/
+        | sort @timestamp asc
+        | limit 100
+
+  QueryRateLimitYErrores:
+    Type: AWS::Logs::QueryDefinition
+    Properties:
+      Name: !Sub "${ProjectName}/06-gateway-codigos-http"
+      LogGroupNames: [!Ref LogGroupGateway]
+      QueryString: |
+        stats count(*) as total by status
+        | sort status asc
+
+  # --------------------------------------------------------------- IAM
+  # Rol de la EC2 App: credenciales temporales via instance profile. Cero access keys.
+  # Misma politica que infra/iam/nubetransfer-app-policy.json
+  AppRole:
+    Type: AWS::IAM::Role
+    Condition: CreateRole
+    Properties:
+      RoleName: !Sub "${ProjectName}-app-role"
+      Description: Rol de la EC2 App con privilegio minimo (SQS, SSM, CloudWatch Logs, S3 evidencias)
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: !Sub "${ProjectName}-app-minimo-privilegio"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: PublicarEventosTransferencias
+                Effect: Allow
+                Action: ["sqs:SendMessage", "sqs:GetQueueUrl"]
+                Resource: !GetAtt EventosQueue.Arn
+              - Sid: ConsumirEventosAuditoria
+                Effect: Allow
+                Action: ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes"]
+                Resource: !GetAtt EventosQueue.Arn
+              - Sid: LeerParametrosDelProyecto
+                Effect: Allow
+                Action: ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"]
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/${ProjectName}/*"
+              - Sid: DescifrarSecureStringSoloViaSSM
+                Effect: Allow
+                Action: kms:Decrypt
+                Resource: !Sub "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*"
+                Condition:
+                  StringEquals: { "kms:ViaService": !Sub "ssm.${AWS::Region}.amazonaws.com" }
+              - Sid: EscribirLogsDelProyecto
+                Effect: Allow
+                Action: ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/${ProjectName}/*"
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/${ProjectName}/*:log-stream:*"
+              - Sid: SubirEvidenciasSoloEnPrefijo
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${EvidenciasBucket.Arn}/evidencias/*"
+      Tags: [{ Key: Project, Value: !Ref ProjectName }]
+
+  AppInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: CreateRole
+    Properties:
+      InstanceProfileName: !Sub "${ProjectName}-app-profile"
+      Roles: [!Ref AppRole]
+
+  # Rol del Gateway: solo Session Manager y escribir su propio log group.
+  GatewayRole:
+    Type: AWS::IAM::Role
+    Condition: CreateRole
+    Properties:
+      RoleName: !Sub "${ProjectName}-gateway-role"
+      Description: Rol de la EC2 Gateway (Nginx) - solo SSM Session Manager y logs del gateway
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      Policies:
+        - PolicyName: !Sub "${ProjectName}-gateway-logs"
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: EscribirLogsGateway
+                Effect: Allow
+                Action: ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
+                Resource:
+                  - !GetAtt LogGroupGateway.Arn
+                  - !Sub "${LogGroupGateway.Arn}:log-stream:*"
+      Tags: [{ Key: Project, Value: !Ref ProjectName }]
+
+  GatewayInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: CreateRole
+    Properties:
+      InstanceProfileName: !Sub "${ProjectName}-gateway-profile"
+      Roles: [!Ref GatewayRole]
+
+  # --------------------------------------------------------------- RDS
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Condition: WithRds
+    Properties:
+      DBSubnetGroupName: !Sub "${ProjectName}-db-subnets"
+      DBSubnetGroupDescription: Subredes privadas de BD en 2 AZ (sin ruta a Internet)
+      SubnetIds: [!Ref PrivateDbSubnetA, !Ref PrivateDbSubnetB]
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    Condition: WithRds
+    # Delete: si el despliegue falla a mitad, el rollback puede borrar la BD aunque aun se este creando.
+    # El snapshot final lo hace 99-eliminar-todo.sh antes de borrar el stack.
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub "${ProjectName}-db"
+      Engine: postgres
+      EngineVersion: "16.15" # PG 15 ya no se ofrece para instancias nuevas; usar postgres:16 tambien en local
+      DBInstanceClass: db.t3.micro
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true # cifrado en reposo (KMS aws/rds)
+      PubliclyAccessible: false # sin IP publica
+      MultiAZ: false # la pauta no exige alta disponibilidad
+      DBName: nubetransfer
+      MasterUsername: nubeadmin
+      # La contrasena nunca aparece en la plantilla: se resuelve desde SSM Parameter Store (SecureString)
+      MasterUserPassword: !Sub "{{resolve:ssm-secure:/${ProjectName}/db/master/password}}"
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups: [!Ref RdsSecurityGroup]
+      BackupRetentionPeriod: 1
+      PreferredBackupWindow: "06:00-06:30"
+      AutoMinorVersionUpgrade: true
+      DeletionProtection: false
+      CopyTagsToSnapshot: true
+      EnableCloudwatchLogsExports: [postgresql]
+      Tags: [{ Key: Project, Value: !Ref ProjectName }]
+
+  # --------------------------------------------------------------- EC2
+  AppInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref AppInstanceType
+      KeyName: !If [HasKey, !Ref KeyName, !Ref "AWS::NoValue"]
+      IamInstanceProfile: !If [CreateRole, !Ref AppInstanceProfile, !Ref LabInstanceProfileName]
+      MetadataOptions:
+        HttpTokens: required # IMDSv2 obligatorio (mitiga SSRF contra el metadata service)
+        HttpPutResponseHopLimit: 2 # 2 saltos: los contenedores Docker necesitan llegar al IMDS
+        HttpEndpoint: enabled
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !If [UseNat, !Ref PrivateAppSubnet, !Ref PublicSubnet]
+          GroupSet: [!Ref AppSecurityGroup]
+          # Sin NAT necesita IP publica solo para SALIR; sg-app no tiene ninguna entrada desde Internet
+          AssociatePublicIpAddress: !If [UseNat, false, true]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 20, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-app" }]
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          dnf -y update
+          dnf -y install docker git jq java-11-amazon-corretto-headless postgresql15
+          systemctl enable --now docker
+          usermod -aG docker ec2-user
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl -fsSL "https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64" \
+            -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+          mkdir -p /opt/${ProjectName}
+          # Script que lee los secretos desde SSM (con el rol de la instancia) y genera .env.aws (permisos 600)
+          cat > /opt/${ProjectName}/cargar-secretos.sh <<'EOS'
+          #!/bin/bash
+          set -euo pipefail
+          P="${ProjectName}"
+          R="${AWS::Region}"
+          get() { aws ssm get-parameter --region "$R" --name "/$P/$1" --with-decryption --query Parameter.Value --output text; }
+          umask 077
+          DEST="/opt/$P/.env.aws"
+          {
+            echo "AWS_REGION=$R"
+            echo "DB_HOST=$(get db/host)"
+            echo "DB_PORT=5432"
+            echo "DB_NAME=nubetransfer"
+            echo "CUENTAS_DB_USER=cuentas_app"
+            echo "CUENTAS_DB_PASSWORD=$(get db/cuentas/password)"
+            echo "TRANSFERENCIAS_DB_USER=transferencias_app"
+            echo "TRANSFERENCIAS_DB_PASSWORD=$(get db/transferencias/password)"
+            echo "AUDITORIA_DB_USER=auditoria_app"
+            echo "AUDITORIA_DB_PASSWORD=$(get db/auditoria/password)"
+            echo "SQS_QUEUE_URL=$(get sqs/queue-url)"
+            echo "INTERNAL_TOKEN=$(get internal/token)"
+          } > "$DEST"
+          chown ec2-user:ec2-user "$DEST"
+          echo "OK: $DEST generado (no imprimir su contenido)"
+          EOS
+          chmod 750 /opt/${ProjectName}/cargar-secretos.sh
+          chown -R ec2-user:ec2-user /opt/${ProjectName}
+
+  GatewayInstance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref LatestAmiId
+      InstanceType: !Ref GatewayInstanceType
+      KeyName: !If [HasKey, !Ref KeyName, !Ref "AWS::NoValue"]
+      IamInstanceProfile: !If [CreateRole, !Ref GatewayInstanceProfile, !Ref LabInstanceProfileName]
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 2
+        HttpEndpoint: enabled
+      NetworkInterfaces:
+        - DeviceIndex: "0"
+          SubnetId: !Ref PublicSubnet
+          GroupSet: [!Ref GatewaySecurityGroup]
+          AssociatePublicIpAddress: true
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 8, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true }
+      Tags: [{ Key: Name, Value: !Sub "${ProjectName}-gateway" }]
+      UserData:
+        Fn::Base64: !Sub
+          - |
+            #!/bin/bash
+            set -euxo pipefail
+            dnf -y update
+            dnf -y install docker
+            systemctl enable --now docker
+            mkdir -p /opt/gateway
+            # nginx.conf: copia exacta de gateway/nginx.conf del repo, con la IP privada de la EC2 App
+            cat > /opt/gateway/nginx.conf <<'NGINX'
+            # NubeTransfer - Gateway (entrada unica) - Nginx
+            # Responsable: Cloud Security Engineer
+            # - Enruta /cuentas, /transferencias y /auditoria a los microservicios de la EC2 App.
+            # - Bloquea /internal/** desde fuera (403). Los endpoints internos solo los usa el orquestador.
+            # - Propaga/genera X-Correlation-Id para seguir una peticion en todos los logs.
+            # - Logs de acceso en JSON (stdout -> driver awslogs -> CloudWatch /nubetransfer/gateway).
+            # - Rate limit en POST /transferencias, limite de tamano de cuerpo, cabeceras de seguridad.
+            # La IP privada de la EC2 App va en los bloques upstream (el user-data la reemplaza al desplegar).
+
+            worker_processes auto;
+            pid /var/run/nginx.pid;
+
+            events {
+                worker_connections 1024;
+            }
+
+            http {
+                server_tokens off;                 # no revelar version de Nginx
+                client_max_body_size 16k;          # las peticiones de la API son JSON pequenos
+                client_body_timeout 10s;
+                client_header_timeout 10s;
+                keepalive_timeout 15s;
+
+                # X-Correlation-Id: se respeta el del cliente si viene; si no, se usa el request_id de Nginx
+                map $http_x_correlation_id $correlation_id {
+                    default $http_x_correlation_id;
+                    ""      $request_id;
+                }
+
+                log_format json_seguridad escape=json
+                    '{"time":"$time_iso8601","remote_addr":"$remote_addr",'
+                    '"method":"$request_method","uri":"$request_uri","status":$status,'
+                    '"bytes":$body_bytes_sent,"request_time":$request_time,'
+                    '"upstream":"$upstream_addr","upstream_status":"$upstream_status",'
+                    '"correlationId":"$correlation_id","user_agent":"$http_user_agent"}';
+
+                access_log /dev/stdout json_seguridad;
+                error_log  /dev/stderr warn;
+
+                # Rate limit por IP (protege POST /transferencias de abuso o scripts en bucle)
+                limit_req_zone $binary_remote_addr zone=transferencias:10m rate=10r/s;
+                limit_req_status 429;
+
+                # Solo la IP del equipo puede ver /admin/** (actuator de demo). Reemplazar 127.0.0.1/32.
+                geo $es_admin {
+                    default      0;
+                    127.0.0.1/32 1;
+                }
+
+                upstream cuentas_service        { server ${AppIp}:8081; }
+                upstream transferencias_service { server ${AppIp}:8082; }
+                upstream auditoria_service      { server ${AppIp}:8083; }
+
+                server {
+                    listen 80 default_server;
+                    server_name _;
+
+                    default_type application/json;
+
+                    # Cabeceras de seguridad en todas las respuestas
+                    add_header X-Content-Type-Options "nosniff" always;
+                    add_header X-Frame-Options "DENY" always;
+                    add_header Referrer-Policy "no-referrer" always;
+                    add_header Cache-Control "no-store" always;
+                    add_header X-Correlation-Id $correlation_id always;
+
+                    # Cabeceras hacia los servicios
+                    proxy_set_header Host              $host;
+                    proxy_set_header X-Real-IP         $remote_addr;
+                    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+                    proxy_set_header X-Forwarded-Proto $scheme;
+                    proxy_set_header X-Correlation-Id  $correlation_id;
+                    # El token interno nunca debe venir desde Internet
+                    proxy_set_header X-Internal-Token  "";
+
+                    proxy_connect_timeout 2s;
+                    proxy_read_timeout    15s;
+                    proxy_send_timeout    15s;
+                    proxy_intercept_errors off;
+
+                    # 1) Bloqueo de endpoints internos (Nginx normaliza la URI antes de comparar:
+                    #    /cuentas/../internal/x tambien cae aqui). Insensible a mayusculas.
+                    location ~* ^/internal(/|$) {
+                        return 403 '{"codigo":"ACCESO_DENEGADO","mensaje":"Recurso interno no disponible desde fuera","path":"$uri","correlationId":"$correlation_id"}';
+                    }
+
+                    # Tambien se bloquean rutas internas anidadas bajo prefijos publicos (defensa en profundidad)
+                    location ~* ^/(cuentas|transferencias|auditoria)/.*internal {
+                        return 403 '{"codigo":"ACCESO_DENEGADO","mensaje":"Recurso interno no disponible desde fuera","path":"$uri","correlationId":"$correlation_id"}';
+                    }
+
+                    # 2) Rutas publicas
+                    location ~ ^/cuentas(/|$) {
+                        limit_except GET POST { deny all; }
+                        proxy_pass http://cuentas_service;
+                    }
+
+                    location ~ ^/transferencias(/|$) {
+                        limit_except GET POST { deny all; }
+                        limit_req zone=transferencias burst=20 nodelay;
+                        proxy_pass http://transferencias_service;
+                    }
+
+                    location ~ ^/auditoria(/|$) {
+                        limit_except GET { deny all; }
+                        proxy_pass http://auditoria_service;
+                    }
+
+                    # 3) Actuator solo para la demo del Circuit Breaker y solo desde la IP del equipo
+                    location /admin/transferencias/actuator/ {
+                        if ($es_admin = 0) {
+                            return 403 '{"codigo":"ACCESO_DENEGADO","mensaje":"Solo administradores","path":"$uri","correlationId":"$correlation_id"}';
+                        }
+                        proxy_pass http://transferencias_service/actuator/;
+                    }
+
+                    # Respuestas JSON para rechazos generados por Nginx (rate limit y metodos no permitidos)
+                    error_page 429 = @demasiadas_peticiones;
+                    error_page 403 = @metodo_no_permitido;
+                    location @demasiadas_peticiones {
+                        return 429 '{"codigo":"DEMASIADAS_PETICIONES","mensaje":"Limite de peticiones excedido, reintente en unos segundos","path":"$uri","correlationId":"$correlation_id"}';
+                    }
+                    location @metodo_no_permitido {
+                        return 403 '{"codigo":"ACCESO_DENEGADO","mensaje":"Metodo o recurso no permitido","path":"$uri","correlationId":"$correlation_id"}';
+                    }
+
+                    # Salud del propio gateway
+                    location = /health {
+                        access_log off;
+                        return 200 '{"status":"UP","componente":"gateway"}';
+                    }
+
+                    # 4) Todo lo demas: 404 (no se exponen /actuator, /swagger ni rutas desconocidas)
+                    location / {
+                        return 404 '{"codigo":"RUTA_NO_EXISTE","mensaje":"Ruta no disponible en el gateway","path":"$uri","correlationId":"$correlation_id"}';
+                    }
+                }
+            }
+            NGINX
+            docker run -d --name gateway --restart unless-stopped -p 80:80 \
+              -v /opt/gateway/nginx.conf:/etc/nginx/nginx.conf:ro \
+              --log-driver awslogs \
+              --log-opt awslogs-region=${AWS::Region} \
+              --log-opt awslogs-group=/${ProjectName}/gateway \
+              --log-opt awslogs-stream=nginx \
+              nginx:1.27-alpine
+          - AppIp: !GetAtt AppInstance.PrivateIp
+
+Outputs:
+  GatewayPublicIp:
+    Description: IP publica del unico punto de entrada
+    Value: !GetAtt GatewayInstance.PublicIp
+  GatewayUrl:
+    Value: !Sub "http://${GatewayInstance.PublicIp}"
+  GatewayInstanceId:
+    Value: !Ref GatewayInstance
+  AppInstanceId:
+    Value: !Ref AppInstance
+  AppPrivateIp:
+    Value: !GetAtt AppInstance.PrivateIp
+  RdsEndpoint:
+    Condition: WithRds
+    Value: !GetAtt Database.Endpoint.Address
+  QueueUrl:
+    Value: !Ref EventosQueue
+  DlqUrl:
+    Value: !Ref EventosDlq
+  EvidenciasBucketName:
+    Value: !Ref EvidenciasBucket
+  GatewaySecurityGroupId:
+    Value: !Ref GatewaySecurityGroup
+  AppSecurityGroupId:
+    Value: !Ref AppSecurityGroup
+  RdsSecurityGroupId:
+    Value: !Ref RdsSecurityGroup
+  VpcId:
+    Value: !Ref Vpc

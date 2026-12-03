@@ -1,0 +1,45 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicarEventosTransferencias",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage", "sqs:GetQueueUrl"],
+      "Resource": "arn:aws:sqs:us-east-1:ACCOUNT_ID:transferencias-eventos"
+    },
+    {
+      "Sid": "ConsumirEventosAuditoria",
+      "Effect": "Allow",
+      "Action": ["sqs:ReceiveMessage", "sqs:DeleteMessage", "sqs:ChangeMessageVisibility", "sqs:GetQueueAttributes"],
+      "Resource": "arn:aws:sqs:us-east-1:ACCOUNT_ID:transferencias-eventos"
+    },
+    {
+      "Sid": "LeerParametrosDelProyecto",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"],
+      "Resource": "arn:aws:ssm:us-east-1:ACCOUNT_ID:parameter/nubetransfer/*"
+    },
+    {
+      "Sid": "DescifrarSecureStringSoloViaSSM",
+      "Effect": "Allow",
+      "Action": "kms:Decrypt",
+      "Resource": "arn:aws:kms:us-east-1:ACCOUNT_ID:key/*",
+      "Condition": { "StringEquals": { "kms:ViaService": "ssm.us-east-1.amazonaws.com" } }
+    },
+    {
+      "Sid": "EscribirLogsDelProyecto",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+      "Resource": [
+        "arn:aws:logs:us-east-1:ACCOUNT_ID:log-group:/nubetransfer/*",
+        "arn:aws:logs:us-east-1:ACCOUNT_ID:log-group:/nubetransfer/*:log-stream:*"
+      ]
+    },
+    {
+      "Sid": "SubirEvidenciasSoloEnPrefijo",
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::nubetransfer-evidencias-ACCOUNT_ID/evidencias/*"
+    }
+  ]
+}

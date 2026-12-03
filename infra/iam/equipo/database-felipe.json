@@ -1,0 +1,32 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "VerInfraDelProyecto", "Effect": "Allow",
+      "Action": ["ec2:DescribeInstances", "ec2:DescribeSecurityGroups", "cloudformation:DescribeStacks",
+                 "rds:DescribeDBInstances", "rds:DescribeDBSnapshots", "rds:DescribeDBLogFiles",
+                 "rds:DescribeDBSubnetGroups", "ssm:DescribeInstanceInformation", "ssm:DescribeSessions",
+                 "ssm:GetConnectionStatus", "ssm:DescribeParameters", "logs:DescribeLogGroups"],
+      "Resource": "*" },
+    { "Sid": "SnapshotsYLogsDeLaBDDelProyecto", "Effect": "Allow",
+      "Action": ["rds:CreateDBSnapshot", "rds:DownloadDBLogFilePortion", "rds:AddTagsToResource"],
+      "Resource": ["arn:aws:rds:us-east-1:ACCOUNT_ID:db:nubetransfer-db",
+                   "arn:aws:rds:us-east-1:ACCOUNT_ID:snapshot:nubetransfer-*"] },
+    { "Sid": "SessionManagerSoloInstanciasDelProyecto", "Effect": "Allow",
+      "Action": "ssm:StartSession",
+      "Resource": "arn:aws:ec2:us-east-1:ACCOUNT_ID:instance/*",
+      "Condition": { "StringEquals": { "ssm:resourceTag/Project": "nubetransfer" } } },
+    { "Sid": "DocumentoDeSesion", "Effect": "Allow", "Action": "ssm:StartSession",
+      "Resource": "arn:aws:ssm:us-east-1::document/SSM-SessionManagerRunShell" },
+    { "Sid": "TerminarSusPropiasSesiones", "Effect": "Allow",
+      "Action": ["ssm:TerminateSession", "ssm:ResumeSession"],
+      "Resource": "arn:aws:ssm:*:*:session/${aws:username}-*" },
+    { "Sid": "LeerLogs", "Effect": "Allow",
+      "Action": ["logs:GetLogEvents", "logs:FilterLogEvents", "logs:DescribeLogStreams", "logs:StartQuery",
+                 "logs:GetQueryResults", "logs:StopQuery", "logs:DescribeQueryDefinitions"],
+      "Resource": "*" },
+    { "Sid": "RespaldosYEvidenciasEnS3", "Effect": "Allow", "Action": ["s3:PutObject", "s3:GetObject", "s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::nubetransfer-evidencias-ACCOUNT_ID",
+                   "arn:aws:s3:::nubetransfer-evidencias-ACCOUNT_ID/evidencias/*",
+                   "arn:aws:s3:::nubetransfer-evidencias-ACCOUNT_ID/respaldos/*"] }
+  ]
+}

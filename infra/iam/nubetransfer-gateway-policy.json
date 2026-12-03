@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "EscribirLogsGateway",
+      "Effect": "Allow",
+      "Action": ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"],
+      "Resource": [
+        "arn:aws:logs:us-east-1:ACCOUNT_ID:log-group:/nubetransfer/gateway",
+        "arn:aws:logs:us-east-1:ACCOUNT_ID:log-group:/nubetransfer/gateway:log-stream:*"
+      ]
+    }
+  ]
+}
