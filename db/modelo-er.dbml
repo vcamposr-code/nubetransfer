@@ -1,0 +1,69 @@
+// Modelo de datos NubeTransfer. Pegar en https://dbdiagram.io para generar el diagrama ER.
+// Tres esquemas, uno por servicio. No hay claves foraneas entre esquemas: los servicios se hablan por API o eventos.
+
+Table cuentas.cuenta {
+  id bigserial [pk]
+  numero varchar(20) [unique, not null]
+  titular varchar(100) [not null]
+  saldo_inicial "numeric(15,2)" [not null]
+  saldo "numeric(15,2)" [not null, note: 'CHECK (saldo >= 0)']
+  estado varchar(10) [not null, note: 'ACTIVA | BLOQUEADA']
+  version bigint [not null]
+  creada_en timestamptz [not null]
+}
+
+Table cuentas.movimiento {
+  id bigserial [pk]
+  cuenta_id bigint [ref: > cuentas.cuenta.id, not null]
+  tipo varchar(10) [not null, note: 'DEBITO | CREDITO | REVERSA']
+  monto "numeric(15,2)" [not null, note: 'CHECK (monto > 0)']
+  operacion_id varchar(64) [unique, not null, note: 'idempotencia entre servicios: {transferId}-D / -C / -R']
+  transferencia_id uuid
+  saldo_resultante "numeric(15,2)" [not null]
+  creado_en timestamptz [not null]
+}
+
+Table transferencias.transferencia {
+  id uuid [pk]
+  idempotency_key varchar(64) [unique, not null, note: 'idempotencia de la API publica']
+  hash_solicitud varchar(64) [not null]
+  origen_id bigint [not null]
+  destino_id bigint [not null, note: 'CHECK (origen_id <> destino_id)']
+  monto "numeric(15,2)" [not null, note: 'CHECK (monto > 0)']
+  estado varchar(20) [not null, note: 'CREADA, DEBITADA, COMPLETADA, RECHAZADA, EN_VERIFICACION, COMPENSANDO, COMPENSADA, REQUIERE_REVISION']
+  motivo varchar(300)
+  codigo_error varchar(40)
+  intentos integer [not null]
+  version bigint [not null]
+  creada_en timestamptz [not null]
+  actualizada_en timestamptz [not null]
+}
+
+Table transferencias.transferencia_historial {
+  id bigserial [pk]
+  transferencia_id uuid [ref: > transferencias.transferencia.id, not null]
+  estado_anterior varchar(20)
+  estado_nuevo varchar(20) [not null]
+  motivo varchar(300)
+  ocurrido_en timestamptz [not null]
+}
+
+Table transferencias.outbox_evento {
+  id uuid [pk, note: '= eventId']
+  agregado_id uuid [not null, note: 'id de la transferencia']
+  tipo varchar(40) [not null]
+  payload jsonb [not null]
+  estado varchar(10) [not null, note: 'PENDIENTE | PUBLICADO']
+  creado_en timestamptz [not null]
+  publicado_en timestamptz
+}
+
+Table auditoria.evento_procesado {
+  event_id uuid [pk, note: 'la PK impide procesar dos veces el mismo evento SQS']
+  tipo varchar(40) [not null]
+  transferencia_id uuid
+  payload jsonb [not null]
+  recibido_en timestamptz [not null]
+  ultima_vez_en timestamptz [not null]
+  veces_recibido integer [not null]
+}

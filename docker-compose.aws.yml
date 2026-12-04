@@ -1,0 +1,74 @@
+# NubeTransfer - despliegue en la EC2 App (AWS). Basado en el fragmento de seguridad (para-ian).
+#   /opt/nubetransfer/cargar-secretos.sh
+#   docker compose --env-file /opt/nubetransfer/.env.aws -f docker-compose.aws.yml up -d --build
+# - Secretos: desde /opt/nubetransfer/.env.aws (generado desde SSM, permisos 600). Nada en la imagen ni en el repo.
+# - Credenciales AWS: el SDK las toma del rol de la instancia (IMDSv2). NO definir AWS_ACCESS_KEY_ID.
+# - Logs: driver awslogs -> CloudWatch /nubetransfer/<servicio>.
+# - Sin PostgreSQL ni ElasticMQ: se usan RDS y Amazon SQS.
+
+x-seguridad: &seguridad
+  env_file: /opt/nubetransfer/.env.aws
+  read_only: true
+  tmpfs: [/tmp]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  cuentas-service:
+    <<: *seguridad
+    container_name: cuentas-service
+    build: ./services/cuentas-service
+    image: nubetransfer/cuentas-service:latest
+    ports: ["8081:8081"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST}:5432/nubetransfer?currentSchema=cuentas&sslmode=require
+      SPRING_DATASOURCE_USERNAME: ${CUENTAS_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${CUENTAS_DB_PASSWORD}
+      # Demo de timeout ambiguo (escenario extra): descomentar y recrear el contenedor
+      # DEMO_LATENCIA_CREDITO_MS: "3000"
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /nubetransfer/cuentas-service
+        awslogs-stream: cuentas-service
+
+  transferencias-service:
+    <<: *seguridad
+    container_name: transferencias-service
+    build: ./services/transferencias-service
+    image: nubetransfer/transferencias-service:latest
+    ports: ["8082:8082"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST}:5432/nubetransfer?currentSchema=transferencias&sslmode=require
+      SPRING_DATASOURCE_USERNAME: ${TRANSFERENCIAS_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${TRANSFERENCIAS_DB_PASSWORD}
+      CUENTAS_URL: http://cuentas-service:8081
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /nubetransfer/transferencias-service
+        awslogs-stream: transferencias-service
+
+  auditoria-service:
+    <<: *seguridad
+    container_name: auditoria-service
+    build: ./services/auditoria-service
+    image: nubetransfer/auditoria-service:latest
+    ports: ["8083:8083"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://${DB_HOST}:5432/nubetransfer?currentSchema=auditoria&sslmode=require
+      SPRING_DATASOURCE_USERNAME: ${AUDITORIA_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${AUDITORIA_DB_PASSWORD}
+      SQS_QUEUE_URL: ${SQS_QUEUE_URL}
+      JAVA_TOOL_OPTIONS: -Xmx384m
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: us-east-1
+        awslogs-group: /nubetransfer/auditoria-service
+        awslogs-stream: auditoria-service

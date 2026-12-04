@@ -1,0 +1,76 @@
+# NubeTransfer - entorno LOCAL (no gasta creditos AWS)
+#   docker compose up -d --build
+# Levanta: PostgreSQL 16 + ElasticMQ (SQS falso) + 3 microservicios + gateway Nginx en http://localhost:8080
+# Las contrasenas "local" son solo de este entorno de desarrollo; en AWS vienen de SSM Parameter Store.
+
+x-servicio: &servicio
+  restart: unless-stopped
+  environment: &env-comun
+    DB_HOST: postgres
+    SQS_QUEUE_URL: http://elasticmq:9324/000000000000/transferencias-eventos
+    SQS_ENDPOINT: http://elasticmq:9324
+    JAVA_TOOL_OPTIONS: -Xmx384m
+  depends_on:
+    postgres: { condition: service_healthy }
+    elasticmq: { condition: service_started }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: nubetransfer
+      POSTGRES_USER: nubeadmin
+      POSTGRES_PASSWORD: local
+    ports: ["5432:5432"]
+    volumes:
+      - ./db/local/00-usuarios-local.sql:/docker-entrypoint-initdb.d/00-usuarios-local.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nubeadmin -d nubetransfer"]
+      interval: 3s
+      retries: 20
+
+  elasticmq:
+    image: softwaremill/elasticmq-native:latest
+    ports: ["9324:9324", "9325:9325"]   # 9325 = consola web de las colas
+    volumes:
+      - ./db/local/elasticmq.conf:/opt/elasticmq.conf:ro
+
+  cuentas-service:
+    <<: *servicio
+    container_name: cuentas-service
+    build: ./services/cuentas-service
+    image: nubetransfer/cuentas-service:latest
+    ports: ["8081:8081"]
+    environment:
+      <<: *env-comun
+      CUENTAS_DB_PASSWORD: local
+      # Para la demo de timeout ambiguo: DEMO_LATENCIA_CREDITO_MS: 3000
+
+  transferencias-service:
+    <<: *servicio
+    container_name: transferencias-service
+    build: ./services/transferencias-service
+    image: nubetransfer/transferencias-service:latest
+    ports: ["8082:8082"]
+    environment:
+      <<: *env-comun
+      TRANSFERENCIAS_DB_PASSWORD: local
+      CUENTAS_URL: http://cuentas-service:8081
+
+  auditoria-service:
+    <<: *servicio
+    container_name: auditoria-service
+    build: ./services/auditoria-service
+    image: nubetransfer/auditoria-service:latest
+    ports: ["8083:8083"]
+    environment:
+      <<: *env-comun
+      AUDITORIA_DB_PASSWORD: local
+
+  gateway:
+    image: nginx:1.27-alpine
+    container_name: gateway
+    ports: ["8080:80"]
+    volumes:
+      - ./gateway/nginx.local.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [cuentas-service, transferencias-service, auditoria-service]

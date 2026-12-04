@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Logs en JSON (una linea por evento) para CloudWatch. Copiar en src/main/resources/ de cada servicio.
+     Requiere en el pom: net.logstash.logback:logstash-logback-encoder:7.2 (compatible con Spring Boot 2.7 / logback 1.2).
+     Incluye automaticamente los campos del MDC: correlationId, transferId, estado.
+     El campo "servicio" sale de la propiedad de contexto (no se repite en customFields para no duplicar la clave). -->
+<configuration>
+  <springProperty scope="context" name="servicio" source="spring.application.name" defaultValue="servicio"/>
+  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+      <fieldNames>
+        <timestamp>timestamp</timestamp>
+        <message>message</message>
+        <logger>logger</logger>
+        <thread>[ignore]</thread>
+        <levelValue>[ignore]</levelValue>
+        <version>[ignore]</version>
+      </fieldNames>
+    </encoder>
+  </appender>
+  <!-- En local se puede usar el formato normal con el perfil "local" -->
+  <springProfile name="local">
+    <include resource="org/springframework/boot/logging/logback/base.xml"/>
+  </springProfile>
+  <springProfile name="!local">
+    <root level="INFO"><appender-ref ref="JSON"/></root>
+  </springProfile>
+</configuration>
