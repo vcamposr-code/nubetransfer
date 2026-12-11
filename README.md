@@ -157,5 +157,5 @@ Detalle de rutas y Security Groups en [`infra/network.md`](infra/network.md); co
 - [Informe técnico](docs/INFORME-TECNICO.md)
 - [Guía de despliegue en AWS](GUIA-DESPLIEGUE-AWS.md)
 - [Guía del backend y referencia de la API](docs/backend/GUIA-BACKEND.md)
-- [Controles de seguridad](docs/seguridad/seccion-informe-seguridad.md) y [diagrama de arquitectura](docs/diagramas/arquitectura-aws.png)
+- [Controles de seguridad](docs/seguridad/seccion-informe-seguridad.md) y [diagrama de arquitectura](docs/seguridad/diagrama-arquitectura-aws.png)
 - [Modelo de datos](db/modelo-er.dbml)
