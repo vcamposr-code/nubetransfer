@@ -6,6 +6,8 @@ date: "11 de diciembre de 2026"
 lang: es
 ---
 
+**Repositorio:** https://github.com/vcamposr-code/nubetransfer · **Demo en AWS:** http://100.56.242.176/
+
 # 1. Integrantes y roles
 
 | Integrante | Rol | Responsabilidad principal |
@@ -34,6 +36,7 @@ El objetivo es construir un sistema de transferencias entre cuentas ficticias qu
 | Componente | Tecnología | Ubicación |
 |---|---|---|
 | Gateway | Nginx 1.27 en Docker | EC2 t3.micro, subred pública (única entrada) |
+| Frontend | Página HTML y JavaScript simple (`frontend/index.html`), servida por Nginx en `/` | Mismo gateway |
 | cuentas-service, transferencias-service, auditoria-service | Java 11, Spring Boot 2.7, Docker Compose | EC2 c7i-flex.large (4 GB), subred privada |
 | Base de datos | RDS PostgreSQL 16, cifrada, sin acceso público | Subredes privadas sin ruta a Internet |
 | Mensajería | Amazon SQS + cola de mensajes fallidos (DLQ), cifradas | Servicio administrado |
@@ -147,7 +150,7 @@ Las pruebas se hicieron con una **colección Postman** (`tests/postman/`) que se
 | cuentas-service caído | 503 `SERVICIO_NO_DISPONIBLE`; el circuito pasa a OPEN y rechaza en milisegundos | OK |
 | Recuperación | Al volver cuentas-service, el circuito vuelve a CLOSED y el job completa la transferencia pendiente | OK |
 
-Resultado en el entorno local: 39 requests y 127 pruebas automáticas en verde (`tests/postman/resultado-local*.txt`). Además hay pruebas unitarias del orquestador (`mvn test`), scripts bash por escenario (`tests/demo/`) y el script `05-pruebas-seguridad.sh`, que verifica en AWS que los puertos internos están cerrados, que la RDS no es accesible desde Internet y que el rol IAM no puede hacer más de lo permitido.
+Resultado en el entorno local: 39 requests y 127 pruebas automáticas en verde (`tests/postman/resultado-local*.txt`). Los mismos casos se pueden probar desde el **frontend** (`http://<IP pública>/`): botones de caso rápido para transferencia exitosa, fondos insuficientes y cuenta bloqueada, un botón para reenviar la misma transferencia (duplicado), la línea de tiempo de la Saga y la tabla de auditoría. Además hay pruebas unitarias del orquestador (`mvn test`), scripts bash por escenario (`tests/demo/`) y el script `05-pruebas-seguridad.sh`, que verifica en AWS que los puertos internos están cerrados, que la RDS no es accesible desde Internet y que el rol IAM no puede hacer más de lo permitido.
 
 ## 9.1 Prueba de carga (transferencias simultáneas)
 
@@ -174,7 +177,7 @@ En local se probó además una ráfaga de 4000 conexiones al mismo tiempo: ahí 
 
 # 10. Evidencias
 
-Despliegue final (11 de diciembre): gateway en `http://100.56.242.176`, VPC 10.0.0.0/26 con 4 subredes /28, EC2 App en 10.0.0.20. Evidencias en texto generadas sobre ese despliegue (bucket S3 `evidencias/2026-12-11/` y carpeta `evidencias/` del repo):
+Despliegue final (11 de diciembre): gateway en `http://100.56.242.176`, VPC 10.0.0.0/26 con 4 subredes /28, EC2 App en 10.0.0.20. Evidencias en texto generadas sobre ese despliegue (guardadas en el bucket S3 privado, ruta `evidencias/2026-12-11/`; no se suben al repositorio):
 
 | Archivo | Qué demuestra |
 |---|---|
