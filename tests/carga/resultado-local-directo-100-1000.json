@@ -1,0 +1,75 @@
+{
+  "url": "http://localhost:8082",
+  "cuentas": [
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54
+  ],
+  "resumen": [
+    {
+      "rafaga": 100,
+      "enviadas": 110,
+      "duplicadas": 10,
+      "duracion_s": 1.52,
+      "codigos": {
+        "200": 10,
+        "201": 100
+      },
+      "p50_ms": 1014,
+      "p95_ms": 1469,
+      "max_ms": 1498,
+      "dinero_cuadra": true,
+      "saldos_negativos": 0,
+      "duplicados_con_otro_id": 0
+    },
+    {
+      "rafaga": 500,
+      "enviadas": 550,
+      "duplicadas": 50,
+      "duracion_s": 5.25,
+      "codigos": {
+        "200": 50,
+        "201": 500
+      },
+      "p50_ms": 3381,
+      "p95_ms": 4887,
+      "max_ms": 5041,
+      "dinero_cuadra": true,
+      "saldos_negativos": 0,
+      "duplicados_con_otro_id": 0
+    },
+    {
+      "rafaga": 1000,
+      "enviadas": 1100,
+      "duplicadas": 100,
+      "duracion_s": 6.82,
+      "codigos": {
+        "200": 100,
+        "201": 1000
+      },
+      "p50_ms": 3752,
+      "p95_ms": 6036,
+      "max_ms": 6194,
+      "dinero_cuadra": true,
+      "saldos_negativos": 0,
+      "duplicados_con_otro_id": 0
+    }
+  ]
+}

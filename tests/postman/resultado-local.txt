@@ -1,0 +1,196 @@
+# newman, entorno local (docker compose), 2026-12-10 - carpetas 0 a 3
+newman
+
+NubeTransfer - Pruebas API (exitos y fallas)
+
+Folder 0. Preparacion
+Sub-folder Gateway arriba (health)
+  GET http://localhost:8080/health [200 OK, 348B, 25ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  UP
+
+Sub-folder Crear cuenta origen (100.000)
+  POST http://localhost:8080/cuentas [201 Created, 533B, 485ms]
+  Pass  Responde JSON
+  Pass  HTTP 201
+
+Sub-folder Crear cuenta destino (50.000)
+  POST http://localhost:8080/cuentas [201 Created, 534B, 20ms]
+  Pass  Responde JSON
+  Pass  HTTP 201
+
+Sub-folder Crear cuenta con poco saldo (1.000)
+  POST http://localhost:8080/cuentas [201 Created, 536B, 15ms]
+  Pass  Responde JSON
+  Pass  HTTP 201
+
+Folder 1. Casos que funcionan
+Sub-folder 1.1 Transferencia exitosa 10.000 (201 COMPLETADA)
+  POST http://localhost:8080/transferencias [201 Created, 743B, 353ms]
+  Pass  Responde JSON
+  Pass  HTTP 201
+  Pass  estado COMPLETADA
+  Pass  No es repeticion
+  Pass  Trae X-Correlation-Id
+
+Sub-folder 1.2 Consultar la transferencia
+  GET http://localhost:8080/transferencias/deb49feb-3d34-46f9-8128-d50d6079eed9 [200 OK, 646B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  Mismo id y COMPLETADA
+
+Sub-folder 1.3 Historial: CREADA > DEBITADA > COMPLETADA
+  GET http://localhost:8080/transferencias/deb49feb-3d34-46f9-8128-d50d6079eed9/historial [200 OK, 774B, 22ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  Pasa por los 3 estados de la saga
+
+Sub-folder 1.4 Saldo origen bajo a 90.000
+  GET http://localhost:8080/cuentas/12/saldo [200 OK, 420B, 10ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  saldo = 90000
+
+Sub-folder 1.5 Saldo destino subio a 60.000
+  GET http://localhost:8080/cuentas/13/saldo [200 OK, 420B, 12ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  saldo = 60000
+
+Sub-folder 1.6 Transferencias de la cuenta origen
+  GET http://localhost:8080/transferencias?cuentaId=12 [200 OK, 648B, 9ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  Aparece la transferencia
+
+Sub-folder 1.7 Evento en auditoria (SQS)
+  GET http://localhost:8080/auditoria/eventos [200 OK, 10.83kB, 19ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  auditoria recibio TransferenciaCompletada
+
+Folder 2. Casos que fallan (rechazos controlados)
+Sub-folder 2.1 Fondos insuficientes (422)
+  POST http://localhost:8080/transferencias [422 Unprocessable Entity (WebDAV) (RFC 4918), 715B, 54ms]
+  Pass  Responde JSON
+  Pass  HTTP 422
+  Pass  codigo = FONDOS_INSUFICIENTES
+  Pass  Trae correlationId
+
+Sub-folder 2.2 Saldo de la cuenta pobre no cambio
+  GET http://localhost:8080/cuentas/14/saldo [200 OK, 419B, 6ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  saldo sigue en 1000
+
+Sub-folder 2.3 Misma cuenta origen y destino (422)
+  POST http://localhost:8080/transferencias [422 Unprocessable Entity (WebDAV) (RFC 4918), 616B, 6ms]
+  Pass  Responde JSON
+  Pass  HTTP 422
+  Pass  codigo = MISMA_CUENTA
+
+Sub-folder 2.4 Monto negativo (400)
+  POST http://localhost:8080/transferencias [400 Bad Request, 572B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 400
+
+Sub-folder 2.5 Sin Idempotency-Key (400)
+  POST http://localhost:8080/transferencias [400 Bad Request, 603B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 400
+  Pass  codigo = DATOS_INVALIDOS
+
+Sub-folder 2.6 Cuenta destino no existe (404)
+  POST http://localhost:8080/transferencias [404 Not Found, 563B, 27ms]
+  Pass  Responde JSON
+  Pass  HTTP 404
+  Pass  codigo = CUENTA_NO_EXISTE
+
+Sub-folder 2.7 Transferencia que no existe (404)
+  GET http://localhost:8080/transferencias/00000000-0000-0000-0000-000000000000 [404 Not Found, 644B, 6ms]
+  Pass  Responde JSON
+  Pass  HTTP 404
+  Pass  codigo = TRANSFERENCIA_NO_EXISTE
+
+Sub-folder 2.8 Cuenta bloqueada: saga compensa (201 COMPENSADA)
+  POST http://localhost:8080/transferencias [201 Created, 754B, 85ms]
+  Pass  Responde JSON
+  Pass  HTTP 201
+  Pass  estado COMPENSADA
+
+Sub-folder 2.9 Historial compensada (debito y reversa)
+  GET http://localhost:8080/transferencias/92591c31-cc26-40ee-bc63-ae0db6fcc9ee/historial [200 OK, 954B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  Termina COMPENSADA
+
+Sub-folder 2.10 Saldo origen intacto tras la compensacion (90.000)
+  GET http://localhost:8080/cuentas/12/saldo [200 OK, 420B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  saldo = 90000
+
+Sub-folder 2.11 Seguridad: /internal bloqueado en el gateway (403)
+  GET http://localhost:8080/internal/operaciones/x [403 Forbidden, 484B, 1ms]
+  Pass  Responde JSON
+  Pass  HTTP 403
+  Pass  codigo = ACCESO_DENEGADO
+
+Sub-folder 2.12 Seguridad: metodo DELETE no permitido (403)
+  DELETE http://localhost:8080/cuentas/12 [403 Forbidden, 460B, 2ms]
+  Pass  Responde JSON
+  Pass  HTTP 403
+  Pass  codigo = ACCESO_DENEGADO
+
+Sub-folder 2.13 Ruta inexistente (404)
+  GET http://localhost:8080/no-existe [404 Not Found, 461B, 1ms]
+  Pass  Responde JSON
+  Pass  HTTP 404
+  Pass  codigo = RUTA_NO_EXISTE
+
+Folder 3. Duplicados e idempotencia
+Sub-folder 3.1 Reenvio identico (200, misma transferencia)
+  POST http://localhost:8080/transferencias [200 OK, 737B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  Mismo id que 1.1
+  Pass  Idempotent-Replayed: true
+
+Sub-folder 3.2 Misma clave con otro monto (409)
+  POST http://localhost:8080/transferencias [409 Conflict, 644B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 409
+  Pass  codigo = IDEMPOTENCY_KEY_REUTILIZADA
+
+Sub-folder 3.3 Movimientos: un solo debito de la transferencia
+  GET http://localhost:8080/cuentas/12/movimientos [200 OK, 1.04kB, 19ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  Exactamente 1 DEBITO para la transferencia 1.1
+
+Sub-folder 3.4 Saldo destino sigue en 60.000
+  GET http://localhost:8080/cuentas/13/saldo [200 OK, 420B, 7ms]
+  Pass  Responde JSON
+  Pass  HTTP 200
+  Pass  saldo = 60000 (no se acredito dos veces)
+
+-------------------------------------------------------------------
+|                         |          executed |            failed |
+--------------------------+-------------------+--------------------
+|              iterations |                 1 |                 0 |
+--------------------------+-------------------+--------------------
+|                requests |                28 |                 0 |
+--------------------------+-------------------+--------------------
+|            test-scripts |                56 |                 0 |
+--------------------------+-------------------+--------------------
+|      prerequest-scripts |                 2 |                 0 |
+--------------------------+-------------------+--------------------
+|              assertions |                84 |                 0 |
+-------------------------------------------------------------------
+| total run duration: 5.7s                                        |
+-------------------------------------------------------------------
+| total data received: 16.28kB (approx)                           |
+-------------------------------------------------------------------
+| average response time: 44ms [min: 1ms, max: 485ms, s.d.: 106ms] |
+-------------------------------------------------------------------

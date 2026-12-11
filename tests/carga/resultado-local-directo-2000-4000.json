@@ -1,0 +1,62 @@
+{
+  "url": "http://localhost:8082",
+  "cuentas": [
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74
+  ],
+  "resumen": [
+    {
+      "rafaga": 2000,
+      "enviadas": 2200,
+      "duplicadas": 200,
+      "duracion_s": 12.12,
+      "codigos": {
+        "200": 200,
+        "201": 2000
+      },
+      "p50_ms": 6345,
+      "p95_ms": 10593,
+      "max_ms": 10922,
+      "dinero_cuadra": true,
+      "saldos_negativos": 0,
+      "duplicados_con_otro_id": 0
+    },
+    {
+      "rafaga": 4000,
+      "enviadas": 4400,
+      "duplicadas": 400,
+      "duracion_s": 7.46,
+      "codigos": {
+        "200": 1,
+        "201": 75,
+        "ERROR_RED:ConnectionResetError": 16,
+        "ERROR_RED:RemoteDisconnected": 3334,
+        "ERROR_RED:URLError": 974
+      },
+      "p50_ms": 3524,
+      "p95_ms": 5696,
+      "max_ms": 6065,
+      "dinero_cuadra": true,
+      "saldos_negativos": 0,
+      "duplicados_con_otro_id": 0
+    }
+  ]
+}

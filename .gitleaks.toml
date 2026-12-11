@@ -1,3 +1,5 @@
+# Configuracion de gitleaks para NubeTransfer: reglas por defecto + reglas propias.
+# Uso local:  docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect -s /repo -v --redact
 title = "nubetransfer-gitleaks"
 
 [extend]
@@ -11,9 +13,15 @@ tags = ["password", "db"]
 
 [[rules]]
 id = "spring-datasource-password"
-description = "spring.datasource.password con valor literal"
+description = "spring.datasource.password con valor literal (debe venir de variable de entorno)"
 regex = '''(?i)spring\.datasource\.password\s*[=:]\s*(?:[^\s$\{][^\s]{3,})'''
 tags = ["password", "spring"]
+
+[[rules]]
+id = "password-literal-yaml"
+description = "password: <valor literal> en YAML/properties"
+regex = '''(?i)^\s*password\s*[:=]\s*["']?(?:[^\s"'$\{][^\s"']{5,})["']?\s*$'''
+tags = ["password"]
 
 [allowlist]
 description = "Archivos de ejemplo sin valores reales"

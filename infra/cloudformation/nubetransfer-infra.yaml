@@ -12,9 +12,9 @@ Metadata:
       - Label: { default: "Proyecto" }
         Parameters: [ProjectName]
       - Label: { default: "Costos y entorno (Learner Lab o cuenta propia)" }
-        Parameters: [UseLabRole, LabInstanceProfileName, CreateNatGateway, CreateRds]
+        Parameters: [UseLabRole, LabInstanceProfileName, CreateNatGateway, CreateRds, CreateEvidenciasBucket]
       - Label: { default: "Acceso administrativo" }
-        Parameters: [AdminCidr, KeyName]
+        Parameters: [AdminCidr, AdminHttpCidr, KeyName]
       - Label: { default: "Computo" }
         Parameters: [AppInstanceType, GatewayInstanceType, LatestAmiId]
 
@@ -53,6 +53,14 @@ Parameters:
     AllowedValues: ["true", "false"]
     Description: Crear RDS PostgreSQL privado (requiere el parametro SSM /<ProjectName>/db/master/password).
 
+  CreateEvidenciasBucket:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: >
+      false si el bucket de evidencias ya existe porque quedo de un despliegue anterior
+      (DeletionPolicy Retain). 03-desplegar-stack.sh lo detecta solo.
+
   AdminCidr:
     Type: String
     Default: ""
@@ -61,6 +69,14 @@ Parameters:
       IP del equipo en formato x.x.x.x/32 para SSH al Gateway. Vacio = sin SSH (recomendado:
       usar SSM Session Manager).
 
+  AdminHttpCidr:
+    Type: String
+    Default: ""
+    AllowedPattern: "^$|^([0-9]{1,3}\\.){3}[0-9]{1,3}/32$"
+    Description: >
+      IP del equipo (x.x.x.x/32) que puede ver /admin/transferencias/actuator en el gateway, para
+      mostrar el Circuit Breaker desde Postman. Vacio = nadie (solo 127.0.0.1). No abre ningun puerto.
+
   KeyName:
     Type: String
     Default: ""
@@ -68,11 +84,11 @@ Parameters:
 
   AppInstanceType:
     Type: String
-    Default: m7i-flex.large
-    AllowedValues: [m7i-flex.large, c7i-flex.large, t3.small, t3.medium]
+    Default: c7i-flex.large
+    AllowedValues: [c7i-flex.large, m7i-flex.large, t3.small, t3.medium]
     Description: >
-      m7i-flex.large (2 vCPU, 8 GB) entra en el plan gratuito de AWS y alcanza para 3 JVM.
-      t3.small (2 GB) tambien es elegible, pero exige -Xmx256m por servicio.
+      c7i-flex.large (2 vCPU, 4 GB) entra en el plan gratuito y alcanza para las 3 JVM (~2,5 GB en total).
+      m7i-flex.large (8 GB) queda como respaldo; t3.small (2 GB) exige -Xmx256m por servicio.
 
   GatewayInstanceType:
     Type: String
@@ -88,6 +104,8 @@ Conditions:
   UseNat: !Equals [!Ref CreateNatGateway, "true"]
   WithRds: !Equals [!Ref CreateRds, "true"]
   HasAdminCidr: !Not [!Equals [!Ref AdminCidr, ""]]
+  HasAdminHttpCidr: !Not [!Equals [!Ref AdminHttpCidr, ""]]
+  WithEvidenciasBucket: !Equals [!Ref CreateEvidenciasBucket, "true"]
   HasKey: !Not [!Equals [!Ref KeyName, ""]]
 
 Resources:
@@ -95,7 +113,7 @@ Resources:
   Vpc:
     Type: AWS::EC2::VPC
     Properties:
-      CidrBlock: 10.0.0.0/16
+      CidrBlock: 10.0.0.0/26 # 64 IP: 4 subredes /28, el minimo de AWS (usamos ~6 IP)
       EnableDnsSupport: true
       EnableDnsHostnames: true
       Tags: [{ Key: Name, Value: !Sub "${ProjectName}-vpc" }]
@@ -115,7 +133,7 @@ Resources:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
-      CidrBlock: 10.0.1.0/24
+      CidrBlock: 10.0.0.0/28  # .0 a .15
       AvailabilityZone: !Select [0, !GetAZs ""]
       MapPublicIpOnLaunch: false # la IP publica se asigna solo a la instancia que la necesita
       Tags: [{ Key: Name, Value: !Sub "${ProjectName}-publica-a" }]
@@ -124,7 +142,7 @@ Resources:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
-      CidrBlock: 10.0.2.0/24
+      CidrBlock: 10.0.0.16/28 # .16 a .31
       AvailabilityZone: !Select [0, !GetAZs ""]
       MapPublicIpOnLaunch: false
       Tags: [{ Key: Name, Value: !Sub "${ProjectName}-privada-app-a" }]
@@ -133,7 +151,7 @@ Resources:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
-      CidrBlock: 10.0.3.0/24
+      CidrBlock: 10.0.0.32/28 # .32 a .47
       AvailabilityZone: !Select [0, !GetAZs ""]
       MapPublicIpOnLaunch: false
       Tags: [{ Key: Name, Value: !Sub "${ProjectName}-privada-bd-a" }]
@@ -142,7 +160,7 @@ Resources:
     Type: AWS::EC2::Subnet
     Properties:
       VpcId: !Ref Vpc
-      CidrBlock: 10.0.4.0/24
+      CidrBlock: 10.0.0.48/28 # .48 a .63
       AvailabilityZone: !Select [1, !GetAZs ""]
       MapPublicIpOnLaunch: false
       Tags: [{ Key: Name, Value: !Sub "${ProjectName}-privada-bd-b" }]
@@ -347,6 +365,7 @@ Resources:
   # ------------------------------------------------------------- S3
   EvidenciasBucket:
     Type: AWS::S3::Bucket
+    Condition: WithEvidenciasBucket
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
@@ -373,7 +392,8 @@ Resources:
   EvidenciasBucketPolicy:
     Type: AWS::S3::BucketPolicy
     Properties:
-      Bucket: !Ref EvidenciasBucket
+      # Se aplica tambien si el bucket quedo de un despliegue anterior (la politica se borra con el stack).
+      Bucket: !If [WithEvidenciasBucket, !Ref EvidenciasBucket, !Sub "${ProjectName}-evidencias-${AWS::AccountId}"]
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -382,8 +402,8 @@ Resources:
             Principal: "*"
             Action: "s3:*"
             Resource:
-              - !GetAtt EvidenciasBucket.Arn
-              - !Sub "${EvidenciasBucket.Arn}/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${ProjectName}-evidencias-${AWS::AccountId}"
+              - !Sub "arn:${AWS::Partition}:s3:::${ProjectName}-evidencias-${AWS::AccountId}/*"
             Condition:
               Bool: { "aws:SecureTransport": "false" }
 
@@ -556,7 +576,7 @@ Resources:
               - Sid: SubirEvidenciasSoloEnPrefijo
                 Effect: Allow
                 Action: s3:PutObject
-                Resource: !Sub "${EvidenciasBucket.Arn}/evidencias/*"
+                Resource: !Sub "arn:${AWS::Partition}:s3:::${ProjectName}-evidencias-${AWS::AccountId}/evidencias/*"
       Tags: [{ Key: Project, Value: !Ref ProjectName }]
 
   AppInstanceProfile:
@@ -734,7 +754,7 @@ Resources:
             dnf -y install docker
             systemctl enable --now docker
             mkdir -p /opt/gateway
-            # nginx.conf: copia exacta de gateway/nginx.conf del repo, con la IP privada de la EC2 App
+            # nginx.conf: copia exacta de gateway/nginx.conf del repo (se regenera con infra/scripts/sincronizar-nginx.py)
             cat > /opt/gateway/nginx.conf <<'NGINX'
             # NubeTransfer - Gateway (entrada unica) - Nginx
             # Responsable: Cloud Security Engineer
@@ -743,7 +763,10 @@ Resources:
             # - Propaga/genera X-Correlation-Id para seguir una peticion en todos los logs.
             # - Logs de acceso en JSON (stdout -> driver awslogs -> CloudWatch /nubetransfer/gateway).
             # - Rate limit en POST /transferencias, limite de tamano de cuerpo, cabeceras de seguridad.
-            # La IP privada de la EC2 App va en los bloques upstream (el user-data la reemplaza al desplegar).
+            # - Sirve el frontend simple (index.html) en "/", en el mismo origen que la API (sin CORS).
+            # Marcadores que se reemplazan al desplegar (user-data de CloudFormation o 08-actualizar-nginx.sh):
+            #   en los bloques upstream va la IP privada de la EC2 App y en "geo $es_admin" la IP del equipo
+            #   para /admin (parametro AdminHttpCidr; si queda vacio se usa 127.0.0.1/32, o sea nadie de fuera).
 
             worker_processes auto;
             pid /var/run/nginx.pid;
@@ -779,10 +802,10 @@ Resources:
                 limit_req_zone $binary_remote_addr zone=transferencias:10m rate=10r/s;
                 limit_req_status 429;
 
-                # Solo la IP del equipo puede ver /admin/** (actuator de demo). Reemplazar 127.0.0.1/32.
+                # Solo la IP del equipo puede ver /admin/** (actuator para la demo del Circuit Breaker).
                 geo $es_admin {
-                    default      0;
-                    127.0.0.1/32 1;
+                    default    0;
+                    ${AdminIp} 1;
                 }
 
                 upstream cuentas_service        { server ${AppIp}:8081; }
@@ -852,11 +875,28 @@ Resources:
                         proxy_pass http://transferencias_service/actuator/;
                     }
 
-                    # Respuestas JSON para rechazos generados por Nginx (rate limit y metodos no permitidos)
+                    # 0) Frontend simple: un index.html estatico (montado en /usr/share/nginx/html)
+                    location = / {
+                        root /usr/share/nginx/html;
+                        types { text/html html; }
+                        try_files /index.html =404;
+                        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'" always;
+                        add_header X-Content-Type-Options "nosniff" always;
+                        add_header X-Frame-Options "DENY" always;
+                        add_header Referrer-Policy "no-referrer" always;
+                        add_header Cache-Control "no-store" always;
+                    }
+
+                    # Respuestas JSON para rechazos generados por Nginx (rate limit, metodos no permitidos
+                    # y microservicio caido o sin responder). Los errores que devuelven los servicios pasan tal cual.
                     error_page 429 = @demasiadas_peticiones;
                     error_page 403 = @metodo_no_permitido;
+                    error_page 502 504 = @servicio_caido;
                     location @demasiadas_peticiones {
                         return 429 '{"codigo":"DEMASIADAS_PETICIONES","mensaje":"Limite de peticiones excedido, reintente en unos segundos","path":"$uri","correlationId":"$correlation_id"}';
+                    }
+                    location @servicio_caido {
+                        return 503 '{"codigo":"SERVICIO_NO_DISPONIBLE","mensaje":"El microservicio no responde, intente en unos segundos","path":"$uri","correlationId":"$correlation_id"}';
                     }
                     location @metodo_no_permitido {
                         return 403 '{"codigo":"ACCESO_DENEGADO","mensaje":"Metodo o recurso no permitido","path":"$uri","correlationId":"$correlation_id"}';
@@ -875,14 +915,19 @@ Resources:
                 }
             }
             NGINX
+            # Frontend: pagina provisoria; la real se sube con infra/scripts/09-subir-frontend.sh
+            mkdir -p /opt/gateway/www
+            echo '<!DOCTYPE html><meta charset="utf-8"><title>NubeTransfer</title><p>NubeTransfer: falta subir el frontend (09-subir-frontend.sh).</p>' > /opt/gateway/www/index.html
             docker run -d --name gateway --restart unless-stopped -p 80:80 \
               -v /opt/gateway/nginx.conf:/etc/nginx/nginx.conf:ro \
+              -v /opt/gateway/www:/usr/share/nginx/html:ro \
               --log-driver awslogs \
               --log-opt awslogs-region=${AWS::Region} \
               --log-opt awslogs-group=/${ProjectName}/gateway \
               --log-opt awslogs-stream=nginx \
               nginx:1.27-alpine
           - AppIp: !GetAtt AppInstance.PrivateIp
+            AdminIp: !If [HasAdminHttpCidr, !Ref AdminHttpCidr, "127.0.0.1/32"]
 
 Outputs:
   GatewayPublicIp:
@@ -904,7 +949,7 @@ Outputs:
   DlqUrl:
     Value: !Ref EventosDlq
   EvidenciasBucketName:
-    Value: !Ref EvidenciasBucket
+    Value: !Sub "${ProjectName}-evidencias-${AWS::AccountId}"
   GatewaySecurityGroupId:
     Value: !Ref GatewaySecurityGroup
   AppSecurityGroupId:

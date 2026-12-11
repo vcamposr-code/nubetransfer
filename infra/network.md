@@ -2,12 +2,16 @@
 
 Definida en `cloudformation/nubetransfer-infra.yaml`. Región us-east-1.
 
+**VPC: 10.0.0.0/26 (64 direcciones).** Se dividió en 4 subredes /28 de 16 direcciones cada una (AWS reserva 5 por subred, quedan 11 útiles). /28 es la subred más chica que permite AWS.
+
+**Por qué este tamaño:** solo necesitamos 4 subredes y pocas IP. En total usamos unas 6 (2 EC2, el NAT Gateway y la RDS), así que usamos lo más chico que permite AWS: 4 subredes /28 dentro de una VPC /26. Un /16 (65.536 IP) era innecesario.
+
 | Subred | CIDR | AZ | Tabla de rutas | 0.0.0.0/0 va a |
 |---|---|---|---|---|
-| publica-a | 10.0.1.0/24 | a | rt-publica | Internet Gateway |
-| privada-app-a | 10.0.2.0/24 | a | rt-privada-app | NAT Gateway (solo salida) |
-| privada-bd-a | 10.0.3.0/24 | a | rt-bd-aislada | — (sin ruta) |
-| privada-bd-b | 10.0.4.0/24 | b | rt-bd-aislada | — (sin ruta) |
+| publica-a | 10.0.0.0/28 (11 IP útiles) | a | rt-publica | Internet Gateway |
+| privada-app-a | 10.0.0.16/28 (11 IP útiles) | a | rt-privada-app | NAT Gateway (solo salida) |
+| privada-bd-a | 10.0.0.32/28 (11 IP útiles) | a | rt-bd-aislada | — (sin ruta) |
+| privada-bd-b | 10.0.0.48/28 (11 IP útiles) | b | rt-bd-aislada | — (sin ruta) |
 
 S3 Gateway Endpoint asociado a rt-publica y rt-privada-app (política: solo bucket de evidencias y repos de Amazon Linux).
 

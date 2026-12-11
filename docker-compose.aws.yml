@@ -27,6 +27,7 @@ services:
       # Demo de timeout ambiguo (escenario extra): descomentar y recrear el contenedor
       # DEMO_LATENCIA_CREDITO_MS: "3000"
       JAVA_TOOL_OPTIONS: -Xmx512m
+    mem_limit: 900m   # heap + memoria propia de la JVM; los 3 suman ~2,5 GB de los 4 GB de la EC2
     logging:
       driver: awslogs
       options:
@@ -47,6 +48,7 @@ services:
       CUENTAS_URL: http://cuentas-service:8081
       SQS_QUEUE_URL: ${SQS_QUEUE_URL}
       JAVA_TOOL_OPTIONS: -Xmx512m
+    mem_limit: 900m   # heap + memoria propia de la JVM; los 3 suman ~2,5 GB de los 4 GB de la EC2
     logging:
       driver: awslogs
       options:
@@ -66,6 +68,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${AUDITORIA_DB_PASSWORD}
       SQS_QUEUE_URL: ${SQS_QUEUE_URL}
       JAVA_TOOL_OPTIONS: -Xmx384m
+    mem_limit: 700m   # heap + memoria propia de la JVM; los 3 suman ~2,5 GB de los 4 GB de la EC2
     logging:
       driver: awslogs
       options:

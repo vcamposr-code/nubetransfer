@@ -1,6 +1,7 @@
 # NubeTransfer - entorno LOCAL (no gasta creditos AWS)
 #   docker compose up -d --build
 # Levanta: PostgreSQL 16 + ElasticMQ (SQS falso) + 3 microservicios + gateway Nginx en http://localhost:8080
+# Frontend simple: http://localhost:8080/   |   Pruebas: tests/postman (Postman o newman)
 # Las contrasenas "local" son solo de este entorno de desarrollo; en AWS vienen de SSM Parameter Store.
 
 x-servicio: &servicio
@@ -73,4 +74,5 @@ services:
     ports: ["8080:80"]
     volumes:
       - ./gateway/nginx.local.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro   # frontend simple en http://localhost:8080/
     depends_on: [cuentas-service, transferencias-service, auditoria-service]

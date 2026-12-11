@@ -1,16 +1,39 @@
 {
   "info": {
-    "name": "NubeTransfer - Escenarios demo",
-    "description": "Variable gw = IP publica del gateway (en local: localhost:8080). Las rutas van directo: /cuentas, /transferencias, /auditoria (sin /api). El primer request genera claves de idempotencia nuevas en cada ejecucion.",
+    "name": "NubeTransfer - Pruebas API (exitos y fallas)",
+    "description": "Coleccion para la demo final. Variable baseUrl: http://<IP publica del gateway> en AWS, o http://localhost:8080 en local.\nCarpetas 0 a 3 se corren juntas con el Runner (o `newman run`). La carpeta 4 (circuit breaker) es manual: ver su descripcion.\nCada ejecucion crea cuentas nuevas, asi que se puede repetir sin reiniciar la base de datos.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(\"Responde JSON\", () => pm.expect(pm.response.headers.get(\"Content-Type\") || \"\").to.include(\"json\"));"
+        ]
+      }
+    }
+  ],
   "variable": [
     {
-      "key": "gw",
-      "value": "localhost:8080"
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
     },
     {
       "key": "run",
+      "value": ""
+    },
+    {
+      "key": "origenId",
+      "value": ""
+    },
+    {
+      "key": "destinoId",
+      "value": ""
+    },
+    {
+      "key": "pobreId",
       "value": ""
     },
     {
@@ -20,660 +43,1537 @@
     {
       "key": "compensadaId",
       "value": ""
+    },
+    {
+      "key": "atascadaId",
+      "value": ""
     }
   ],
   "item": [
     {
-      "name": "0. Saldo cuenta A (1)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/cuentas/1/saldo",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "cuentas",
-            "1",
-            "saldo"
-          ]
-        }
-      },
-      "event": [
+      "name": "0. Preparacion",
+      "description": "Crea cuentas nuevas en cada ejecucion para que la coleccion se pueda correr muchas veces sin quedarse sin saldo.",
+      "item": [
         {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.collectionVariables.set('run', Date.now().toString());"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "0. Saldo cuenta B (2)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/cuentas/2/saldo",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "cuentas",
-            "2",
-            "saldo"
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "0. Saldo cuenta C (3)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/cuentas/3/saldo",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "cuentas",
-            "3",
-            "saldo"
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "1. Exitosa A->B 10.000",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+          "name": "Gateway arriba (health)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
           },
-          {
-            "key": "Idempotency-Key",
-            "value": "esc1-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 1, \"destinoId\": 2, \"monto\": 10000}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
-              "pm.test(\"COMPLETADA\", () => pm.expect(pm.response.json().estado).to.eql(\"COMPLETADA\"));",
-              "pm.collectionVariables.set(\"transferId\", pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "1b. Historial de la transferencia",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/transferencias/{{transferId}}/historial",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias",
-            "{{transferId}}",
-            "historial"
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "2. Rechazada C->A 50.000 (fondos)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "esc2-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 3, \"destinoId\": 1, \"monto\": 50000}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
-              "pm.test(\"FONDOS_INSUFICIENTES\", () => pm.expect(pm.response.json().codigo).to.eql(\"FONDOS_INSUFICIENTES\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "3. Duplicado (misma clave que 1)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "esc1-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 1, \"destinoId\": 2, \"monto\": 10000}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Misma transferencia\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"transferId\")));",
-              "pm.test(\"Idempotent-Replayed\", () => pm.expect(pm.response.headers.get(\"Idempotent-Replayed\")).to.eql(\"true\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "3b. Misma clave, otro monto (409)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "esc1-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 1, \"destinoId\": 2, \"monto\": 999}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "3c. Movimientos de A (un solo debito)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/cuentas/1/movimientos",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "cuentas",
-            "1",
-            "movimientos"
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "4. Compensada A->D bloqueada 5.000",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "esc4-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 1, \"destinoId\": 4, \"monto\": 5000}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
-              "pm.test(\"COMPENSADA\", () => pm.expect(pm.response.json().estado).to.eql(\"COMPENSADA\"));",
-              "pm.collectionVariables.set(\"compensadaId\", pm.response.json().id);"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "4b. Historial compensada",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/transferencias/{{compensadaId}}/historial",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias",
-            "{{compensadaId}}",
-            "historial"
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Error: monto negativo (400)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "neg-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 1, \"destinoId\": 2, \"monto\": -5}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Error: misma cuenta (422)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "misma-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 1, \"destinoId\": 1, \"monto\": 5}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Error: cuenta no existe (404)",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Idempotency-Key",
-            "value": "noexiste-{{run}}"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/transferencias",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"origenId\": 1, \"destinoId\": 999, \"monto\": 5}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Crear cuenta",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "url": {
-          "raw": "http://{{gw}}/cuentas",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "cuentas"
-          ]
-        },
-        "body": {
-          "mode": "raw",
-          "raw": "{\"titular\": \"Cliente Demo Nuevo\", \"saldoInicial\": 20000}"
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Transferencias de la cuenta 1",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/transferencias?cuentaId=1",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "transferencias"
-          ],
-          "query": [
+          "event": [
             {
-              "key": "cuentaId",
-              "value": "1"
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('run', Date.now().toString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cuenta origen (100.000)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titular\": \"Demo Postman Origen\",\n  \"saldoInicial\": 100000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"origenId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cuenta destino (50.000)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titular\": \"Demo Postman Destino\",\n  \"saldoInicial\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"destinoId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear cuenta con poco saldo (1.000)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"titular\": \"Demo Postman Saldo Bajo\",\n  \"saldoInicial\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"pobreId\", pm.response.json().id);"
+                ]
+              }
             }
           ]
         }
-      },
-      "event": [
+      ]
+    },
+    {
+      "name": "1. Casos que funcionan",
+      "description": "Flujo feliz: transferencia completada de punta a punta, saldos actualizados y evento registrado en auditoria via SQS.",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
+          "name": "1.1 Transferencia exitosa 10.000 (201 COMPLETADA)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "ok-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 10000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "const t = pm.response.json();",
+                  "pm.test(\"estado COMPLETADA\", () => pm.expect(t.estado).to.eql(\"COMPLETADA\"));",
+                  "pm.test(\"No es repeticion\", () => pm.expect(pm.response.headers.get(\"Idempotent-Replayed\")).to.eql(\"false\"));",
+                  "pm.test(\"Trae X-Correlation-Id\", () => pm.expect(pm.response.headers.get(\"X-Correlation-Id\")).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"transferId\", t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.2 Consultar la transferencia",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias/{{transferId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias",
+                "{{transferId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Mismo id y COMPLETADA\", () => { const t = pm.response.json(); pm.expect(t.id).to.eql(pm.collectionVariables.get(\"transferId\")); pm.expect(t.estado).to.eql(\"COMPLETADA\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.3 Historial: CREADA > DEBITADA > COMPLETADA",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias/{{transferId}}/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias",
+                "{{transferId}}",
+                "historial"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Pasa por los 3 estados de la saga\", () => pm.expect(pm.response.json().map(h => h.estadoNuevo)).to.eql([\"CREADA\",\"DEBITADA\",\"COMPLETADA\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.4 Saldo origen bajo a 90.000",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{origenId}}/saldo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas",
+                "{{origenId}}",
+                "saldo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"saldo = 90000\", () => pm.expect(Number(pm.response.json().saldo)).to.eql(90000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.5 Saldo destino subio a 60.000",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{destinoId}}/saldo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas",
+                "{{destinoId}}",
+                "saldo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"saldo = 60000\", () => pm.expect(Number(pm.response.json().saldo)).to.eql(60000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.6 Transferencias de la cuenta origen",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias?cuentaId={{origenId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ],
+              "query": [
+                {
+                  "key": "cuentaId",
+                  "value": "{{origenId}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Aparece la transferencia\", () => pm.expect(pm.response.json().map(t => t.id)).to.include(pm.collectionVariables.get(\"transferId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1.7 Evento en auditoria (SQS)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auditoria/eventos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auditoria",
+                "eventos"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El evento viaja por SQS (outbox + cola): se esperan unos segundos.",
+                  "setTimeout(() => {}, 4000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"auditoria recibio TransferenciaCompletada\", () => pm.expect(pm.response.json().some(e => e.transferId === pm.collectionVariables.get(\"transferId\") && e.tipo === \"TransferenciaCompletada\")).to.be.true);"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "6. Eventos en auditoria (SQS)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/auditoria/eventos",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "auditoria",
-            "eventos"
-          ]
-        }
-      },
-      "event": [
+      "name": "2. Casos que fallan (rechazos controlados)",
+      "description": "Cada error responde JSON con codigo, mensaje, path y correlationId, y el dinero no se mueve.",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
+          "name": "2.1 Fondos insuficientes (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "fondos-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{pobreId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 50000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"codigo = FONDOS_INSUFICIENTES\", () => pm.expect(pm.response.json().codigo).to.eql(\"FONDOS_INSUFICIENTES\"));",
+                  "pm.test(\"Trae correlationId\", () => pm.expect(pm.response.json().correlationId).to.be.a(\"string\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.2 Saldo de la cuenta pobre no cambio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{pobreId}}/saldo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas",
+                "{{pobreId}}",
+                "saldo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"saldo sigue en 1000\", () => pm.expect(Number(pm.response.json().saldo)).to.eql(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.3 Misma cuenta origen y destino (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "misma-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{origenId}},\n  \"monto\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"codigo = MISMA_CUENTA\", () => pm.expect(pm.response.json().codigo).to.eql(\"MISMA_CUENTA\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.4 Monto negativo (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "neg-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": -5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.5 Sin Idempotency-Key (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"codigo = DATOS_INVALIDOS\", () => pm.expect(pm.response.json().codigo).to.eql(\"DATOS_INVALIDOS\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.6 Cuenta destino no existe (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "noexiste-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": 999999,\n  \"monto\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"codigo = CUENTA_NO_EXISTE\", () => pm.expect(pm.response.json().codigo).to.eql(\"CUENTA_NO_EXISTE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.7 Transferencia que no existe (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"codigo = TRANSFERENCIA_NO_EXISTE\", () => pm.expect(pm.response.json().codigo).to.eql(\"TRANSFERENCIA_NO_EXISTE\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.8 Cuenta bloqueada: saga compensa (201 COMPENSADA)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "comp-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": 4,\n  \"monto\": 5000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "La cuenta 4 (Cliente Demo D) esta BLOQUEADA: se debita el origen, falla el credito y la saga devuelve el dinero (REVERSA)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"estado COMPENSADA\", () => pm.expect(pm.response.json().estado).to.eql(\"COMPENSADA\"));",
+                  "pm.collectionVariables.set(\"compensadaId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.9 Historial compensada (debito y reversa)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias/{{compensadaId}}/historial",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias",
+                "{{compensadaId}}",
+                "historial"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Termina COMPENSADA\", () => { const h = pm.response.json(); pm.expect(h[h.length-1].estadoNuevo).to.eql(\"COMPENSADA\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.10 Saldo origen intacto tras la compensacion (90.000)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{origenId}}/saldo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas",
+                "{{origenId}}",
+                "saldo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"saldo = 90000\", () => pm.expect(Number(pm.response.json().saldo)).to.eql(90000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.11 Seguridad: /internal bloqueado en el gateway (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/internal/operaciones/x",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "operaciones",
+                "x"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"codigo = ACCESO_DENEGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"ACCESO_DENEGADO\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.12 Seguridad: metodo DELETE no permitido (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{origenId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas",
+                "{{origenId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"codigo = ACCESO_DENEGADO\", () => pm.expect(pm.response.json().codigo).to.eql(\"ACCESO_DENEGADO\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2.13 Ruta inexistente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/no-existe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "no-existe"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"codigo = RUTA_NO_EXISTE\", () => pm.expect(pm.response.json().codigo).to.eql(\"RUTA_NO_EXISTE\"));"
+                ]
+              }
+            }
+          ]
         }
       ]
     },
     {
-      "name": "Seguridad: /internal bloqueado (403)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "http://{{gw}}/internal/operaciones/x",
-          "protocol": "http",
-          "host": [
-            "{{gw}}"
-          ],
-          "path": [
-            "internal",
-            "operaciones",
-            "x"
+      "name": "3. Duplicados e idempotencia",
+      "description": "Reenviar la misma solicitud (misma Idempotency-Key) no vuelve a mover dinero.",
+      "item": [
+        {
+          "name": "3.1 Reenvio identico (200, misma transferencia)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "ok-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 10000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Mismo id que 1.1\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"transferId\")));",
+                  "pm.test(\"Idempotent-Replayed: true\", () => pm.expect(pm.response.headers.get(\"Idempotent-Replayed\")).to.eql(\"true\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.2 Misma clave con otro monto (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "ok-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"codigo = IDEMPOTENCY_KEY_REUTILIZADA\", () => pm.expect(pm.response.json().codigo).to.eql(\"IDEMPOTENCY_KEY_REUTILIZADA\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Movimientos: un solo debito de la transferencia",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{origenId}}/movimientos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas",
+                "{{origenId}}",
+                "movimientos"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Exactamente 1 DEBITO para la transferencia 1.1\", () => pm.expect(pm.response.json().filter(m => m.transferenciaId === pm.collectionVariables.get(\"transferId\") && m.tipo === \"DEBITO\").length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Saldo destino sigue en 60.000",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cuentas/{{destinoId}}/saldo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "cuentas",
+                "{{destinoId}}",
+                "saldo"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"saldo = 60000 (no se acredito dos veces)\", () => pm.expect(Number(pm.response.json().saldo)).to.eql(60000));"
+                ]
+              }
+            }
           ]
         }
-      },
-      "event": [
+      ]
+    },
+    {
+      "name": "4. Circuit breaker (manual)",
+      "description": "Demostracion MANUAL del Circuit Breaker (Resilience4j en transferencias-service hacia cuentas-service).\nVentana de 10 llamadas, abre con 50% de fallas, 10 s abierto.\n\nPasos:\n1. Correr 4.0 (circuito CLOSED).\n2. Detener cuentas-service. En AWS: Session Manager a la EC2 App y `sudo docker stop cuentas-service`. En local: `docker stop cuentas-service`.\n3. Correr 4.1 a 4.6: todas responden 503 SERVICIO_NO_DISPONIBLE. La primera tarda (reintentos con backoff); cuando el circuito se abre, las siguientes se rechazan al instante sin llamar a cuentas.\n4. Correr 4.7 (circuito OPEN).\n5. Levantar cuentas-service (`sudo docker start cuentas-service`).\n6. Correr 4.8 (espera 45 s), 4.9 y 4.10: el circuito vuelve a CLOSED y el job de recuperacion termina la transferencia que habia quedado CREADA.\n\n4.0, 4.7 y 4.10 usan /admin/transferencias/actuator, que el gateway solo permite desde AdminCidr (la IP del equipo). Desde otra IP responden 403.\nCorrer esta carpeta sola (no en el runner junto con las demas).",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
-            ]
-          }
+          "name": "4.0 Estado del circuito: CLOSED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/transferencias/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "transferencias",
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Si se corre esta carpeta sola, usa las cuentas demo 1 y 2.",
+                  "if (!pm.collectionVariables.get('origenId')) pm.collectionVariables.set('origenId', '1');",
+                  "if (!pm.collectionVariables.get('destinoId')) pm.collectionVariables.set('destinoId', '2');",
+                  "if (!pm.collectionVariables.get('run')) pm.collectionVariables.set('run', Date.now().toString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Circuito CLOSED\", () => pm.expect(pm.response.json().components.circuitBreakers.details.cuentas.details.state).to.eql(\"CLOSED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.1 Transferencia con cuentas caido (503)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cb1-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"codigo = SERVICIO_NO_DISPONIBLE\", () => pm.expect(pm.response.json().codigo).to.eql(\"SERVICIO_NO_DISPONIBLE\"));",
+                  "pm.test(\"Queda CREADA para reintento (trae transferId)\", () => pm.expect(pm.response.json().transferId).to.be.a(\"string\"));",
+                  "pm.collectionVariables.set(\"atascadaId\", pm.response.json().transferId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.2 Transferencia con cuentas caido (503)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cb2-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"codigo = SERVICIO_NO_DISPONIBLE\", () => pm.expect(pm.response.json().codigo).to.eql(\"SERVICIO_NO_DISPONIBLE\"));",
+                  "pm.test(\"Queda CREADA para reintento (trae transferId)\", () => pm.expect(pm.response.json().transferId).to.be.a(\"string\"));",
+                  "pm.test(\"Circuito abierto: rechazo inmediato (< 1 s)\", () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.3 Transferencia con cuentas caido (503)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cb3-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"codigo = SERVICIO_NO_DISPONIBLE\", () => pm.expect(pm.response.json().codigo).to.eql(\"SERVICIO_NO_DISPONIBLE\"));",
+                  "pm.test(\"Queda CREADA para reintento (trae transferId)\", () => pm.expect(pm.response.json().transferId).to.be.a(\"string\"));",
+                  "pm.test(\"Circuito abierto: rechazo inmediato (< 1 s)\", () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.4 Transferencia con cuentas caido (503)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cb4-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"codigo = SERVICIO_NO_DISPONIBLE\", () => pm.expect(pm.response.json().codigo).to.eql(\"SERVICIO_NO_DISPONIBLE\"));",
+                  "pm.test(\"Queda CREADA para reintento (trae transferId)\", () => pm.expect(pm.response.json().transferId).to.be.a(\"string\"));",
+                  "pm.test(\"Circuito abierto: rechazo inmediato (< 1 s)\", () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.5 Transferencia con cuentas caido (503)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cb5-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"codigo = SERVICIO_NO_DISPONIBLE\", () => pm.expect(pm.response.json().codigo).to.eql(\"SERVICIO_NO_DISPONIBLE\"));",
+                  "pm.test(\"Queda CREADA para reintento (trae transferId)\", () => pm.expect(pm.response.json().transferId).to.be.a(\"string\"));",
+                  "pm.test(\"Circuito abierto: rechazo inmediato (< 1 s)\", () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.6 Transferencia con cuentas caido (503)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "cb6-{{run}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origenId\": {{origenId}},\n  \"destinoId\": {{destinoId}},\n  \"monto\": 1000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 503\", () => pm.response.to.have.status(503));",
+                  "pm.test(\"codigo = SERVICIO_NO_DISPONIBLE\", () => pm.expect(pm.response.json().codigo).to.eql(\"SERVICIO_NO_DISPONIBLE\"));",
+                  "pm.test(\"Queda CREADA para reintento (trae transferId)\", () => pm.expect(pm.response.json().transferId).to.be.a(\"string\"));",
+                  "pm.test(\"Circuito abierto: rechazo inmediato (< 1 s)\", () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.7 Estado del circuito: OPEN",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/transferencias/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "transferencias",
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Circuito OPEN\", () => pm.expect(pm.response.json().components.circuitBreakers.details.cuentas.details.state).to.eql(\"OPEN\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.8 Esperar recuperacion (45 s) tras levantar cuentas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Levantar cuentas-service ANTES de correr este paso.",
+                  "setTimeout(() => {}, 45000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.9 La transferencia atascada quedo COMPLETADA",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/transferencias/{{atascadaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transferencias",
+                "{{atascadaId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"COMPLETADA por el job de recuperacion\", () => pm.expect(pm.response.json().estado).to.eql(\"COMPLETADA\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4.10 Estado del circuito: CLOSED otra vez",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/admin/transferencias/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "transferencias",
+                "actuator",
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Circuito CLOSED\", () => pm.expect(pm.response.json().components.circuitBreakers.details.cuentas.details.state).to.eql(\"CLOSED\"));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

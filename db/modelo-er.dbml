@@ -1,69 +1,103 @@
-// Modelo de datos NubeTransfer. Pegar en https://dbdiagram.io para generar el diagrama ER.
-// Tres esquemas, uno por servicio. No hay claves foraneas entre esquemas: los servicios se hablan por API o eventos.
+// NubeTransfer - Modelo Relacional (PostgreSQL 16)
+// Esquemas separados por servicio: cuentas, transferencias, auditoria
+// IMPORTANTE: no hay claves foraneas entre esquemas. Los servicios se comunican solo por API o por eventos (SQS).
+// Coincide con las migraciones Flyway V1/V2 que corren en AWS.
 
+// ==========================================
+// ESQUEMA: cuentas (dueño: cuentas-service)
+// ==========================================
 Table cuentas.cuenta {
   id bigserial [pk]
   numero varchar(20) [unique, not null]
   titular varchar(100) [not null]
-  saldo_inicial "numeric(15,2)" [not null]
-  saldo "numeric(15,2)" [not null, note: 'CHECK (saldo >= 0)']
-  estado varchar(10) [not null, note: 'ACTIVA | BLOQUEADA']
-  version bigint [not null]
-  creada_en timestamptz [not null]
+  saldo_inicial numeric(15,2) [not null, note: 'CHECK (saldo_inicial >= 0). Se usa en el invariante de saldos']
+  saldo numeric(15,2) [not null, note: 'CHECK (saldo >= 0): ultima barrera contra saldos negativos']
+  estado varchar(10) [not null, default: 'ACTIVA', note: 'CHECK: ACTIVA / BLOQUEADA']
+  version bigint [not null, default: 0]
+  creada_en timestamptz [not null, default: `now()`]
 }
 
 Table cuentas.movimiento {
   id bigserial [pk]
-  cuenta_id bigint [ref: > cuentas.cuenta.id, not null]
-  tipo varchar(10) [not null, note: 'DEBITO | CREDITO | REVERSA']
-  monto "numeric(15,2)" [not null, note: 'CHECK (monto > 0)']
-  operacion_id varchar(64) [unique, not null, note: 'idempotencia entre servicios: {transferId}-D / -C / -R']
-  transferencia_id uuid
-  saldo_resultante "numeric(15,2)" [not null]
-  creado_en timestamptz [not null]
+  cuenta_id bigint [not null, ref: > cuentas.cuenta.id]
+  tipo varchar(10) [not null, note: 'CHECK: DEBITO / CREDITO / REVERSA']
+  monto numeric(15,2) [not null, note: 'CHECK (monto > 0)']
+  operacion_id varchar(64) [unique, not null, note: 'Idempotencia entre servicios: {transferId}-D, -C, -R']
+  transferencia_id uuid [note: 'Referencia logica a transferencias (sin FK: otro esquema)']
+  saldo_resultante numeric(15,2) [not null]
+  creado_en timestamptz [not null, default: `now()`]
+
+  Indexes {
+    transferencia_id
+    (cuenta_id, creado_en)
+  }
 }
 
+// ==================================================
+// ESQUEMA: transferencias (dueño: transferencias-service)
+// ==================================================
 Table transferencias.transferencia {
   id uuid [pk]
-  idempotency_key varchar(64) [unique, not null, note: 'idempotencia de la API publica']
-  hash_solicitud varchar(64) [not null]
-  origen_id bigint [not null]
-  destino_id bigint [not null, note: 'CHECK (origen_id <> destino_id)']
-  monto "numeric(15,2)" [not null, note: 'CHECK (monto > 0)']
-  estado varchar(20) [not null, note: 'CREADA, DEBITADA, COMPLETADA, RECHAZADA, EN_VERIFICACION, COMPENSANDO, COMPENSADA, REQUIERE_REVISION']
+  idempotency_key varchar(64) [unique, not null, note: 'Idempotencia de la API publica']
+  hash_solicitud varchar(64) [not null, note: 'SHA-256 del cuerpo: misma clave con otro cuerpo = 409']
+  origen_id bigint [not null, note: 'Id de cuenta en cuentas-service (referencia logica, sin FK)']
+  destino_id bigint [not null, note: 'Id de cuenta en cuentas-service (referencia logica, sin FK). CHECK (origen_id <> destino_id)']
+  monto numeric(15,2) [not null, note: 'CHECK (monto > 0)']
+  estado varchar(20) [not null, note: 'CHECK: CREADA, DEBITADA, COMPLETADA, RECHAZADA, EN_VERIFICACION, COMPENSANDO, COMPENSADA, REQUIERE_REVISION']
   motivo varchar(300)
-  codigo_error varchar(40)
-  intentos integer [not null]
-  version bigint [not null]
-  creada_en timestamptz [not null]
-  actualizada_en timestamptz [not null]
+  codigo_error varchar(40) [note: 'Ej: FONDOS_INSUFICIENTES, CUENTA_BLOQUEADA']
+  intentos int [not null, default: 0]
+  version bigint [not null, default: 0, note: 'Bloqueo optimista (job de recuperacion vs peticion)']
+  creada_en timestamptz [not null, default: `now()`]
+  actualizada_en timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (estado, actualizada_en)
+    origen_id
+    destino_id
+  }
 }
 
 Table transferencias.transferencia_historial {
   id bigserial [pk]
-  transferencia_id uuid [ref: > transferencias.transferencia.id, not null]
+  transferencia_id uuid [not null, ref: > transferencias.transferencia.id]
   estado_anterior varchar(20)
   estado_nuevo varchar(20) [not null]
   motivo varchar(300)
-  ocurrido_en timestamptz [not null]
+  ocurrido_en timestamptz [not null, default: `now()`]
+
+  Indexes {
+    (transferencia_id, id)
+  }
 }
 
 Table transferencias.outbox_evento {
-  id uuid [pk, note: '= eventId']
-  agregado_id uuid [not null, note: 'id de la transferencia']
-  tipo varchar(40) [not null]
+  id uuid [pk, note: '= eventId (auditoria lo usa para deduplicar)']
+  agregado_id uuid [not null, note: 'Id de la transferencia']
+  tipo varchar(40) [not null, note: 'TransferenciaCompletada, TransferenciaRechazada, TransferenciaCompensada']
   payload jsonb [not null]
-  estado varchar(10) [not null, note: 'PENDIENTE | PUBLICADO']
-  creado_en timestamptz [not null]
+  estado varchar(10) [not null, default: 'PENDIENTE', note: 'CHECK: PENDIENTE / PUBLICADO']
+  creado_en timestamptz [not null, default: `now()`]
   publicado_en timestamptz
+
+  Indexes {
+    (estado, creado_en)
+  }
 }
 
+// ==========================================
+// ESQUEMA: auditoria (dueño: auditoria-service)
+// ==========================================
 Table auditoria.evento_procesado {
-  event_id uuid [pk, note: 'la PK impide procesar dos veces el mismo evento SQS']
+  event_id uuid [pk, note: 'La PK impide procesar dos veces el mismo evento de SQS']
   tipo varchar(40) [not null]
-  transferencia_id uuid
+  transferencia_id uuid [note: 'Referencia logica (sin FK: otro esquema)']
   payload jsonb [not null]
-  recibido_en timestamptz [not null]
-  ultima_vez_en timestamptz [not null]
-  veces_recibido integer [not null]
+  recibido_en timestamptz [not null, default: `now()`]
+  ultima_vez_en timestamptz [not null, default: `now()`]
+  veces_recibido int [not null, default: 1, note: '> 1 = llego duplicado y se ignoro']
+
+  Indexes {
+    transferencia_id
+  }
 }

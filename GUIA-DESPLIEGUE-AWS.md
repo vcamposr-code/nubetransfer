@@ -124,7 +124,7 @@ El despliegue tarda de 15 a 25 minutos (la RDS es lo más lento). Al final verá
 Mientras esperas, mira **CloudFormation → Pilas → nubetransfer-infra → Eventos**, donde aparece cada recurso a medida que se crea.
 
 **Qué crea:**
-- La VPC 10.0.0.0/16 con 4 subredes, Internet Gateway y NAT.
+- La VPC 10.0.0.0/26 con 4 subredes /28, Internet Gateway y NAT.
 - Las tablas de rutas, donde la de BD no tiene salida a Internet.
 - El S3 Gateway Endpoint.
 - 3 Security Groups encadenados.
@@ -134,7 +134,7 @@ Mientras esperas, mira **CloudFormation → Pilas → nubetransfer-infra → Eve
 - Los roles IAM de privilegio mínimo para cada EC2.
 - La RDS PostgreSQL 16 privada y cifrada.
 - La EC2 Gateway con Nginx.
-- La EC2 App (m7i-flex.large, 8 GB, entra en tu plan gratuito) con Docker y Java 11.
+- La EC2 App (c7i-flex.large, 4 GB, entra en tu plan gratuito) con Docker y Java 11.
 
 ### Si falla (estado ROLLBACK)
 En **Eventos**, busca la primera línea `CREATE_FAILED` y lee el motivo:
@@ -246,12 +246,12 @@ Los usuarios del equipo se borran en **IAM → Usuarios**. Al día siguiente, re
 | Recurso | Aprox. por día |
 |---|---|
 | NAT Gateway | 1,10 USD + tráfico |
-| EC2 App m7i-flex.large | 2,30 USD |
+| EC2 App c7i-flex.large | 2,04 USD |
 | EC2 Gateway t3.micro | 0,25 USD |
 | RDS db.t3.micro | 0,45 USD |
 | 2 IP públicas | 0,24 USD |
 | S3, SQS, SSM, CloudWatch | centavos |
-| **Total** | **~4,3 USD/día** (~3,2 sin NAT) |
+| **Total** | **~4,1 USD/día** (~3,2 sin NAT) |
 
 Si encienden todo solo en las sesiones de trabajo y lo borran el 11 de diciembre, el proyecto debería costar entre 15 y 25 USD de tus créditos.
 

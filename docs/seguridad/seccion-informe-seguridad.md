@@ -12,11 +12,11 @@ Todos los datos son ficticios. Por alcance quedan fuera la autenticación de usu
 
 | Recurso | CIDR / AZ | Ruta por defecto | Contiene |
 |---|---|---|---|
-| VPC `nubetransfer-vpc` | 10.0.0.0/16 | | |
-| Subred pública | 10.0.1.0/24, AZ a | Internet Gateway | EC2 Gateway (Nginx), NAT Gateway |
-| Subred privada de app | 10.0.2.0/24, AZ a | NAT Gateway (solo salida) | EC2 App (3 microservicios en Docker), sin IP pública |
-| Subred privada BD A | 10.0.3.0/24, AZ a | **Ninguna** (solo `local`) | RDS PostgreSQL |
-| Subred privada BD B | 10.0.4.0/24, AZ b | **Ninguna** (solo `local`) | Requisito de RDS (grupo de subredes en 2 AZ) |
+| VPC `nubetransfer-vpc` | 10.0.0.0/26 (64 IP) | | |
+| Subred pública | 10.0.0.0/28, AZ a | Internet Gateway | EC2 Gateway (Nginx), NAT Gateway |
+| Subred privada de app | 10.0.0.16/28, AZ a | NAT Gateway (solo salida) | EC2 App (3 microservicios en Docker), sin IP pública |
+| Subred privada BD A | 10.0.0.32/28, AZ a | **Ninguna** (solo `local`) | RDS PostgreSQL |
+| Subred privada BD B | 10.0.0.48/28, AZ b | **Ninguna** (solo `local`) | Requisito de RDS (grupo de subredes en 2 AZ) |
 
 - **Una sola entrada pública.** Solo la EC2 Gateway tiene IP pública y acepta tráfico de Internet. Los servicios y la base de datos viven en subredes privadas.
 - **La base de datos no tiene ruta a Internet**, ni de entrada ni de salida, y además está configurada con `PubliclyAccessible = false`.

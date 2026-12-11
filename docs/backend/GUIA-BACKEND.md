@@ -112,7 +112,7 @@ Cuentas demo: **1 = Demo A (100.000)**, **2 = Demo B (50.000)**, **3 = Demo C (1
 bash tests/demo/escenarios-1-a-4.sh IP_DEL_GATEWAY
 ```
 
-**Opción B, Postman:** *Import* → `tests/postman/NubeTransfer.postman_collection.json`. En la colección, pestaña *Variables*, cambia `gw` por la IP del gateway. Luego *Run collection*: los 18 requests tienen pruebas automáticas (verde = OK). Captura el resultado del Runner.
+**Opción B, Postman:** *Import* → `tests/postman/NubeTransfer.postman_collection.json` y el entorno `tests/postman/NubeTransfer-AWS.postman_environment.json`. En el entorno, cambia `baseUrl` por `http://<IP del gateway>`. Luego *Run collection* con las carpetas 0 a 3 (éxitos, fallas e idempotencia): todas las pruebas deben quedar en verde. La carpeta 4 (circuit breaker) se corre a mano siguiendo su descripción. Captura el resultado del Runner.
 
 Qué debe salir:
 

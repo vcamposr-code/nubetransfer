@@ -1,3 +1,4 @@
+# Escaneo de secretos en cada push y PR (evidencia: pestana Actions en verde)
 name: gitleaks
 on:
   push:

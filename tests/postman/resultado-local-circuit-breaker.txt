@@ -1,0 +1,101 @@
+# newman, entorno local, carpeta 4 (cuentas-service detenido antes de 4.1 y levantado durante 4.8)
+newman
+
+NubeTransfer - Pruebas API (exitos y fallas)
+
+❏ 4. Circuit breaker (manual)
+↳ 4.0 Estado del circuito: CLOSED
+  GET http://localhost:8080/admin/transferencias/actuator/health [200 OK, 952B, 36ms]
+  ✓  Responde JSON
+  ✓  HTTP 200
+  ✓  Circuito CLOSED
+
+↳ 4.1 Transferencia con cuentas caido (503)
+  POST http://localhost:8080/transferencias [503 Service Unavailable, 827B, 1242ms]
+  ✓  Responde JSON
+  ✓  HTTP 503
+  ✓  codigo = SERVICIO_NO_DISPONIBLE
+  ✓  Queda CREADA para reintento (trae transferId)
+
+↳ 4.2 Transferencia con cuentas caido (503)
+  POST http://localhost:8080/transferencias [503 Service Unavailable, 827B, 23ms]
+  ✓  Responde JSON
+  ✓  HTTP 503
+  ✓  codigo = SERVICIO_NO_DISPONIBLE
+  ✓  Queda CREADA para reintento (trae transferId)
+  ✓  Circuito abierto: rechazo inmediato (< 1 s)
+
+↳ 4.3 Transferencia con cuentas caido (503)
+  POST http://localhost:8080/transferencias [503 Service Unavailable, 827B, 20ms]
+  ✓  Responde JSON
+  ✓  HTTP 503
+  ✓  codigo = SERVICIO_NO_DISPONIBLE
+  ✓  Queda CREADA para reintento (trae transferId)
+  ✓  Circuito abierto: rechazo inmediato (< 1 s)
+
+↳ 4.4 Transferencia con cuentas caido (503)
+  POST http://localhost:8080/transferencias [503 Service Unavailable, 827B, 20ms]
+  ✓  Responde JSON
+  ✓  HTTP 503
+  ✓  codigo = SERVICIO_NO_DISPONIBLE
+  ✓  Queda CREADA para reintento (trae transferId)
+  ✓  Circuito abierto: rechazo inmediato (< 1 s)
+
+↳ 4.5 Transferencia con cuentas caido (503)
+  POST http://localhost:8080/transferencias [503 Service Unavailable, 827B, 22ms]
+  ✓  Responde JSON
+  ✓  HTTP 503
+  ✓  codigo = SERVICIO_NO_DISPONIBLE
+  ✓  Queda CREADA para reintento (trae transferId)
+  ✓  Circuito abierto: rechazo inmediato (< 1 s)
+
+↳ 4.6 Transferencia con cuentas caido (503)
+  POST http://localhost:8080/transferencias [503 Service Unavailable, 827B, 27ms]
+  ✓  Responde JSON
+  ✓  HTTP 503
+  ✓  codigo = SERVICIO_NO_DISPONIBLE
+  ✓  Queda CREADA para reintento (trae transferId)
+  ✓  Circuito abierto: rechazo inmediato (< 1 s)
+
+↳ 4.7 Estado del circuito: OPEN
+  GET http://localhost:8080/admin/transferencias/actuator/health [200 OK, 967B, 6ms]
+  ✓  Responde JSON
+  ✓  HTTP 200
+  ✓  Circuito OPEN
+
+↳ 4.8 Esperar recuperacion (45 s) tras levantar cuentas
+  GET http://localhost:8080/health [200 OK, 348B, 6ms]
+  ✓  Responde JSON
+  ✓  HTTP 200
+
+↳ 4.9 La transferencia atascada quedo COMPLETADA
+  GET http://localhost:8080/transferencias/5eed8ad1-fb73-42ee-885b-724e53793f06 [200 OK, 641B, 10ms]
+  ✓  Responde JSON
+  ✓  HTTP 200
+  ✓  COMPLETADA por el job de recuperacion
+
+↳ 4.10 Estado del circuito: CLOSED otra vez
+  GET http://localhost:8080/admin/transferencias/actuator/health [200 OK, 951B, 7ms]
+  ✓  Responde JSON
+  ✓  HTTP 200
+  ✓  Circuito CLOSED
+
+┌─────────────────────────┬────────────────────┬────────────────────┐
+│                         │           executed │             failed │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              iterations │                  1 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│                requests │                 11 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│            test-scripts │                 22 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│      prerequest-scripts │                  2 │                  0 │
+├─────────────────────────┼────────────────────┼────────────────────┤
+│              assertions │                 43 │                  0 │
+├─────────────────────────┴────────────────────┴────────────────────┤
+│ total run duration: 46.7s                                         │
+├───────────────────────────────────────────────────────────────────┤
+│ total data received: 4.46kB (approx)                              │
+├───────────────────────────────────────────────────────────────────┤
+│ average response time: 129ms [min: 6ms, max: 1242ms, s.d.: 352ms] │
+└───────────────────────────────────────────────────────────────────┘
