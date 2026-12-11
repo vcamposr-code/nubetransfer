@@ -37,8 +37,7 @@ nubetransfer/
 │   ├── postman/NubeTransfer.postman_collection.json
 │   └── demo/                    # scripts de los escenarios
 └── docs/backend/
-    ├── GUIA-BACKEND.md          # este archivo
-    └── PARA-FELIPE.md           # lo que le toca a Felipe
+    └── GUIA-BACKEND.md          # este archivo
 ```
 
 > Ojo: las rutas por el gateway son **`http://IP/cuentas/...`**, **`/transferencias/...`** y **`/auditoria/...`**. No llevan `/api` (el documento de instrucciones de Ian decía `/api`, pero el Nginx desplegado no usa ese prefijo).
