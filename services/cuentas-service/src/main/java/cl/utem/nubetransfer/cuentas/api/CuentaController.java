@@ -28,6 +28,18 @@ public class CuentaController {
         return ResponseEntity.created(URI.create("/cuentas/" + c.getId())).body(CuentaResponse.de(c));
     }
 
+    /** Listado de cuentas (sin las cerradas), para elegir origen y destino en la pagina. */
+    @GetMapping
+    public List<CuentaResponse> listar() {
+        return service.listar().stream().map(CuentaResponse::de).collect(Collectors.toList());
+    }
+
+    /** Bloquear, desbloquear o cerrar ("eliminar") una cuenta. Se usa POST: el gateway no permite DELETE. */
+    @PostMapping("/{id}/{accion:bloquear|desbloquear|cerrar}")
+    public CuentaResponse cambiarEstado(@PathVariable Long id, @PathVariable String accion) {
+        return CuentaResponse.de(service.cambiarEstado(id, accion));
+    }
+
     @GetMapping("/{id}")
     public CuentaResponse obtener(@PathVariable Long id) {
         return CuentaResponse.de(service.obtener(id));

@@ -9,6 +9,7 @@ OUT="${OUT:-evidencias/$FECHA/seguridad}"
 mkdir -p "$OUT"
 
 GW_IP="$(salida GatewayPublicIp)"
+if [ "$GATEWAY_HTTPS" = 1 ]; then BASE="https://$(echo "$GW_IP" | tr . -).sslip.io:8443"; else BASE="http://$GW_IP:$GATEWAY_PORT"; fi
 RDS="$(salida RdsEndpoint)"
 BUCKET="$(salida EvidenciasBucketName)"
 VPC="$(salida VpcId)"
@@ -34,17 +35,17 @@ ev 03-security-groups.txt "Security Groups encadenados (gateway -> app -> rds)" 
 
 # 3. Bloqueo de /internal/** en el gateway (esperado: 403)
 ev 04-internal-403.txt "Intento de acceder a /internal desde Internet (esperado 403)" \
-  "for u in /internal/operaciones/x /internal/cuentas/1/debitos /INTERNAL/cuentas/1/debitos /cuentas/../internal/operaciones/x /cuentas/1/internal; do printf '%-45s -> ' \"\$u\"; curl -s --path-as-is -o /dev/null -w '%{http_code}\n' -X POST \"http://$GW_IP\$u\"; done"
+  "for u in /internal/operaciones/x /internal/cuentas/1/debitos /INTERNAL/cuentas/1/debitos /cuentas/../internal/operaciones/x /cuentas/1/internal; do printf '%-45s -> ' \"\$u\"; curl -s --path-as-is -o /dev/null -w '%{http_code}\n' -X POST \"$BASE\$u\"; done"
 
 # 4. Rutas publicas funcionan y cabeceras de seguridad
 ev 05-gateway-cabeceras.txt "Cabeceras del gateway (sin version de servidor, X-Correlation-Id)" \
-  "curl -s -i http://$GW_IP/health; echo; curl -s -i -H 'X-Correlation-Id: demo-seguridad-001' http://$GW_IP/cuentas/1 | head -20"
+  "curl -s -i $BASE/health; echo; curl -s -i -H 'X-Correlation-Id: demo-seguridad-001' $BASE/cuentas/1 | head -20"
 ev 06-rutas-no-expuestas.txt "Actuator, swagger y rutas desconocidas no expuestas (esperado 404/403)" \
-  "for u in /actuator /actuator/env /swagger-ui.html /admin/transferencias/actuator/circuitbreakers /cualquier-cosa; do printf '%-50s -> ' \"\$u\"; curl -s -o /dev/null -w '%{http_code}\n' \"http://$GW_IP\$u\"; done"
+  "for u in /actuator /actuator/env /swagger-ui.html /admin/transferencias/actuator/circuitbreakers /cualquier-cosa; do printf '%-50s -> ' \"\$u\"; curl -s -o /dev/null -w '%{http_code}\n' \"$BASE\$u\"; done"
 
 # 5. Servicios y RDS no alcanzables desde Internet
 ev 07-puertos-cerrados.txt "Puertos de servicios y RDS cerrados desde Internet (esperado timeout)" \
-  "for p in 8081 8082 8083 22; do printf 'gateway:%s -> ' \$p; (timeout 5 bash -c \"</dev/tcp/$GW_IP/\$p\" && echo ABIERTO) 2>/dev/null || echo 'cerrado/timeout'; done; echo; echo 'Resolucion DNS de RDS (IP privada 10.0.x.x):'; getent hosts $RDS || nslookup $RDS; printf 'rds:5432 -> '; (timeout 5 bash -c \"</dev/tcp/$RDS/5432\" && echo ABIERTO) 2>/dev/null || echo 'cerrado/timeout'"
+  "for p in 80 443 8095 8081 8082 8083 22; do printf 'gateway:%s -> ' \$p; (timeout 5 bash -c \"</dev/tcp/$GW_IP/\$p\" && echo ABIERTO) 2>/dev/null || echo 'cerrado/timeout'; done; echo; echo 'Resolucion DNS de RDS (IP privada 10.0.x.x):'; getent hosts $RDS || nslookup $RDS; printf 'rds:5432 -> '; (timeout 5 bash -c \"</dev/tcp/$RDS/5432\" && echo ABIERTO) 2>/dev/null || echo 'cerrado/timeout'"
 
 # 6. RDS privado y cifrado
 ev 08-rds.txt "RDS: no publico, cifrado, backups" \

@@ -58,6 +58,6 @@ class OperacionTx {
     }
 
     private static ApiException bloqueada(Long cuentaId) {
-        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUENTA_BLOQUEADA", "La cuenta " + cuentaId + " esta bloqueada");
+        return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CUENTA_BLOQUEADA", "La cuenta " + cuentaId + " esta bloqueada o cerrada");
     }
 }

@@ -43,6 +43,36 @@ public class CuentaService {
         return movimientos.findByCuentaIdOrderByIdDesc(id);
     }
 
+    @Transactional(readOnly = true)
+    public List<Cuenta> listar() {
+        return cuentas.findByEstadoNotOrderByIdAsc("CERRADA");
+    }
+
+    /**
+     * Bloquear (ACTIVA -> BLOQUEADA), desbloquear (BLOQUEADA -> ACTIVA) o cerrar (ACTIVA/BLOQUEADA -> CERRADA).
+     * Una cuenta cerrada no se puede reabrir. Una cuenta bloqueada o cerrada no envia ni recibe dinero.
+     */
+    @Transactional
+    public Cuenta cambiarEstado(Long id, String accion) {
+        Cuenta c = obtener(id);
+        String actual = c.getEstado();
+        String nuevo;
+        switch (accion) {
+            case "bloquear": nuevo = "BLOQUEADA"; break;
+            case "desbloquear": nuevo = "ACTIVA"; break;
+            case "cerrar": nuevo = "CERRADA"; break;
+            default: throw new ApiException(HttpStatus.NOT_FOUND, "RUTA_NO_EXISTE", "Accion no valida: " + accion);
+        }
+        boolean permitido = ("bloquear".equals(accion) && "ACTIVA".equals(actual))
+                || ("desbloquear".equals(accion) && "BLOQUEADA".equals(actual))
+                || ("cerrar".equals(accion) && !"CERRADA".equals(actual));
+        if (!permitido || cuentas.cambiarEstado(id, actual, nuevo) == 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "ESTADO_NO_PERMITIDO",
+                    "No se puede " + accion + " la cuenta " + id + " porque esta " + actual);
+        }
+        return obtener(id);
+    }
+
     public static ApiException noExiste(Long id) {
         return new ApiException(HttpStatus.NOT_FOUND, "CUENTA_NO_EXISTE", "La cuenta " + id + " no existe");
     }

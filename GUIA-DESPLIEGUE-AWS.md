@@ -154,7 +154,7 @@ Estas capturas son tu evidencia. Guárdalas en `evidencias/2026-12-04/seguridad/
 |---|---|---|---|
 | 1 | **VPC → Sus VPC → nubetransfer-vpc → Mapa de recursos** | 4 subredes, 3 tablas de rutas, IGW, NAT y endpoint de S3 | Sí |
 | 2 | **VPC → Tablas de enrutamiento → nubetransfer-rt-bd-aislada → Rutas** | Solo la ruta `local`, porque la BD no tiene salida a Internet | Sí |
-| 3 | **EC2 → Grupos de seguridad** | `sg-gateway`: 80/443 desde 0.0.0.0/0. `sg-app`: 8081-8083 **desde sg-gateway** (un id `sg-...`, no una IP). `sg-rds`: 5432 **desde sg-app** | Una por SG |
+| 3 | **EC2 → Grupos de seguridad** | `sg-gateway`: 8443 (HTTPS) desde 0.0.0.0/0; el 80 no se usa. `sg-app`: 8081-8083 **desde sg-gateway** (un id `sg-...`, no una IP). `sg-rds`: 5432 **desde sg-app** | Una por SG |
 | 4 | **EC2 → Instancias** | `nubetransfer-gateway` con IP pública y `nubetransfer-app` **sin IP pública**. En *Detalles*: `IMDSv2: Required` y el rol IAM | Sí |
 | 5 | **RDS → Bases de datos → nubetransfer-db** | *Conectividad*: `Accesible públicamente: No` y SG `sg-rds`. *Configuración*: cifrado habilitado y backups de 1 día | Sí, 2 pestañas |
 | 6 | **S3 → nubetransfer-evidencias-... → Permisos** | Bloqueo de todo el acceso público activado y política `DenegarSinTLS`. En *Propiedades*: versionado y cifrado SSE-S3 | Sí |
@@ -170,10 +170,11 @@ Estas capturas son tu evidencia. Guárdalas en `evidencias/2026-12-04/seguridad/
 En CloudShell, reemplaza la IP por la salida `GatewayPublicIp`:
 
 ```bash
-GW=1.2.3.4
-curl -i http://$GW/health                                 # 200 {"status":"UP"...}
-curl -i -X POST http://$GW/internal/cuentas/1/debitos     # 403 ACCESO_DENEGADO   📸
-curl -i http://$GW/actuator                               # 404, no se expone
+bash infra/scripts/10-activar-https.sh                    # HTTPS en el 8443 con Let's Encrypt; cierra el puerto HTTP inicial
+GW=1-2-3-4.sslip.io                                       # la IP publica del gateway, escrita con guiones
+curl -i https://$GW:8443/health                           # 200 {"status":"UP"...}
+curl -i -X POST https://$GW:8443/internal/cuentas/1/debitos   # 403 ACCESO_DENEGADO   📸
+curl -i https://$GW:8443/actuator                         # 404, no se expone
 ```
 
 `/cuentas` y `/transferencias` responderán **502** hasta que Ian levante los servicios. Es normal.

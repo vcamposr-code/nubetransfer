@@ -52,7 +52,7 @@ Para apagar: `docker compose down` (agrega `-v` para borrar los datos).
 ### Postman (recomendado para la demo)
 
 1. *Import* → `tests/postman/NubeTransfer.postman_collection.json` y los dos entornos de la misma carpeta.
-2. Elige el entorno **NubeTransfer Local** o **NubeTransfer AWS** (en este último cambia `baseUrl` por `http://<IP pública del gateway>`).
+2. Elige el entorno **NubeTransfer Local** o **NubeTransfer AWS** (en este último cambia `baseUrl` por `https://<ip-con-guiones>.sslip.io:8443`, por ejemplo `https://100-56-242-176.sslip.io:8443`; en AWS el gateway solo acepta HTTPS en el 8443 y los puertos 80 y 443 están cerrados).
 3. *Run collection* con las carpetas 0 a 3. Cada ejecución crea cuentas nuevas, así que se puede repetir sin reiniciar la base.
 
 | Carpeta | Casos |
@@ -122,6 +122,7 @@ De vuelta en CloudShell:
 
 ```bash
 ./infra/scripts/09-subir-frontend.sh               # sube frontend/index.html al gateway
+./infra/scripts/10-activar-https.sh                # HTTPS en el 8443 (Let's Encrypt) y cierra los demas puertos
 ./infra/scripts/05-pruebas-seguridad.sh            # evidencias de controles en evidencias/<fecha>/
 ./infra/scripts/06-subir-evidencias.sh             # evidencias al bucket S3 privado
 ./infra/scripts/07-apagar-encender.sh apagar       # al terminar la sesión (la IP del gateway cambia al encender)
@@ -157,5 +158,6 @@ Detalle de rutas y Security Groups en [`infra/network.md`](infra/network.md); co
 - [Informe técnico](docs/INFORME-TECNICO.md)
 - [Guía de despliegue en AWS](GUIA-DESPLIEGUE-AWS.md)
 - [Guía del backend y referencia de la API](docs/backend/GUIA-BACKEND.md)
+- [Guía de la demo en vivo: los 11 casos, comandos y servicios de AWS](docs/GUIA-DEMO.md)
 - [Controles de seguridad](docs/seguridad/seccion-informe-seguridad.md) y [diagrama de arquitectura](docs/seguridad/diagrama-arquitectura-aws.png)
 - [Modelo de datos](db/modelo-er.dbml)

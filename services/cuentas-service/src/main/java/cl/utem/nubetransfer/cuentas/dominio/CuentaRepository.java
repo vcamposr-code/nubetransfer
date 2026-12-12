@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public interface CuentaRepository extends JpaRepository<Cuenta, Long> {
 
@@ -28,6 +29,14 @@ public interface CuentaRepository extends JpaRepository<Cuenta, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query(value = "UPDATE cuenta SET saldo = saldo + :monto, version = version + 1 WHERE id = :id", nativeQuery = true)
     int revertir(@Param("id") Long id, @Param("monto") BigDecimal monto);
+
+    /** Cambio de estado atomico: solo se aplica si la cuenta sigue en el estado esperado. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query(value = "UPDATE cuenta SET estado = :nuevo, version = version + 1 WHERE id = :id AND estado = :desde", nativeQuery = true)
+    int cambiarEstado(@Param("id") Long id, @Param("desde") String desde, @Param("nuevo") String nuevo);
+
+    /** Listado para la pagina: todas las cuentas menos las cerradas. */
+    List<Cuenta> findByEstadoNotOrderByIdAsc(String estado);
 
     @Query(value = "SELECT saldo FROM cuenta WHERE id = :id", nativeQuery = true)
     BigDecimal saldoActual(@Param("id") Long id);

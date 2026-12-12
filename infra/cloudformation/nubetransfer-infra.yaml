@@ -14,7 +14,7 @@ Metadata:
       - Label: { default: "Costos y entorno (Learner Lab o cuenta propia)" }
         Parameters: [UseLabRole, LabInstanceProfileName, CreateNatGateway, CreateRds, CreateEvidenciasBucket]
       - Label: { default: "Acceso administrativo" }
-        Parameters: [AdminCidr, AdminHttpCidr, KeyName]
+        Parameters: [GatewayPort, AdminCidr, AdminHttpCidr, KeyName]
       - Label: { default: "Computo" }
         Parameters: [AppInstanceType, GatewayInstanceType, LatestAmiId]
 
@@ -69,6 +69,14 @@ Parameters:
       IP del equipo en formato x.x.x.x/32 para SSH al Gateway. Vacio = sin SSH (recomendado:
       usar SSM Session Manager).
 
+  GatewayPort:
+    Type: Number
+    Default: 8095
+    MinValue: 1024
+    MaxValue: 65535
+    Description: >
+      Puerto HTTP inicial del gateway. No se usa el 80 (puerto muy conocido, blanco de escaneos automaticos).
+      Despues del despliegue, infra/scripts/10-activar-https.sh activa HTTPS en el 8443 (Let's Encrypt) y cierra este puerto.
   AdminHttpCidr:
     Type: String
     Default: ""
@@ -284,8 +292,7 @@ Resources:
       GroupDescription: Entrada unica publica (Nginx). HTTP/HTTPS desde Internet.
       VpcId: !Ref Vpc
       SecurityGroupIngress:
-        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: "HTTP publico al gateway" }
-        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS publico (si se agrega certificado)" }
+        - { IpProtocol: tcp, FromPort: !Ref GatewayPort, ToPort: !Ref GatewayPort, CidrIp: 0.0.0.0/0, Description: "Puerto publico del gateway (no se usa el 80)" }
       SecurityGroupEgress:
         - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: "HTTPS saliente: dnf, Docker Hub, SSM, CloudWatch" }
       Tags: [{ Key: Name, Value: !Sub "${ProjectName}-sg-gateway" }]
@@ -814,6 +821,8 @@ Resources:
 
                 server {
                     listen 80 default_server;
+                    # HTTPS en AWS: 10-activar-https.sh deja aqui "listen 8443 ssl" y el certificado. En local no hay archivos y no se incluye nada.
+                    include /etc/nginx/tls/*.conf;
                     server_name _;
 
                     default_type application/json;
@@ -918,7 +927,7 @@ Resources:
             # Frontend: pagina provisoria; la real se sube con infra/scripts/09-subir-frontend.sh
             mkdir -p /opt/gateway/www
             echo '<!DOCTYPE html><meta charset="utf-8"><title>NubeTransfer</title><p>NubeTransfer: falta subir el frontend (09-subir-frontend.sh).</p>' > /opt/gateway/www/index.html
-            docker run -d --name gateway --restart unless-stopped -p 80:80 \
+            docker run -d --name gateway --restart unless-stopped -p ${GatewayPort}:80 \
               -v /opt/gateway/nginx.conf:/etc/nginx/nginx.conf:ro \
               -v /opt/gateway/www:/usr/share/nginx/html:ro \
               --log-driver awslogs \
@@ -934,7 +943,7 @@ Outputs:
     Description: IP publica del unico punto de entrada
     Value: !GetAtt GatewayInstance.PublicIp
   GatewayUrl:
-    Value: !Sub "http://${GatewayInstance.PublicIp}"
+    Value: !Sub "http://${GatewayInstance.PublicIp}:${GatewayPort}"
   GatewayInstanceId:
     Value: !Ref GatewayInstance
   AppInstanceId:

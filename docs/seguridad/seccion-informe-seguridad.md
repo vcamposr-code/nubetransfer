@@ -29,7 +29,7 @@ Las reglas entre capas apuntan a **otro Security Group, no a direcciones IP**. A
 
 | SG | Entrada | Origen | Salida |
 |---|---|---|---|
-| `sg-gateway` | TCP 80, 443 | 0.0.0.0/0 | 8081-8083 hacia `sg-app`; 443 a Internet (paquetes, SSM, CloudWatch) |
+| `sg-gateway` | TCP 8443 (HTTPS; el 80 no se usa) | 0.0.0.0/0 | 8081-8083 hacia `sg-app`; 443 a Internet (paquetes, SSM, CloudWatch) |
 | `sg-gateway` | TCP 22 | Solo la IP del equipo /32 (opcional; por defecto **cerrado**) | |
 | `sg-app` | TCP 8081-8083 | **Solo `sg-gateway`** | 5432 hacia `sg-rds`; 443 (SQS, SSM, CloudWatch, S3) |
 | `sg-rds` | TCP 5432 | **Solo `sg-app`** | **Ninguna** |

@@ -17,8 +17,8 @@ S3 Gateway Endpoint asociado a rt-publica y rt-privada-app (política: solo buck
 
 | Security Group | Entrada | Salida |
 |---|---|---|
-| sg-gateway | 80, 443 desde 0.0.0.0/0; 22 solo desde AdminCidr /32 (opcional, por defecto cerrado) | 8081-8083 a sg-app; 443 a Internet |
+| sg-gateway | 8443 (HTTPS) desde 0.0.0.0/0, el 80 y el 443 cerrados; 22 solo desde AdminCidr /32 (opcional, por defecto cerrado) | 8081-8083 a sg-app; 443 a Internet |
 | sg-app | 8081-8083 solo desde sg-gateway | 5432 a sg-rds; 443 a Internet (vía NAT) |
 | sg-rds | 5432 solo desde sg-app | ninguna |
 
-Flujo: Cliente → :80 Gateway (Nginx) → :8081/8082/8083 EC2 App → :5432 RDS. La EC2 App sale por NAT a SQS, SSM, CloudWatch y Docker Hub; a S3 por el endpoint.
+Flujo: Cliente → HTTPS :8443 Gateway (Nginx con certificado Let's Encrypt; el puerto 80 no se usa por ser muy conocido) → :8081/8082/8083 EC2 App → :5432 RDS. La EC2 App sale por NAT a SQS, SSM, CloudWatch y Docker Hub; a S3 por el endpoint.

@@ -18,4 +18,4 @@ sleep 4
 aws ssm wait command-executed --command-id "$CMD_ID" --instance-id "$GW" || true
 aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$GW" \
   --query '{Estado:Status,Salida:StandardOutputContent,Error:StandardErrorContent}' --output json
-echo "Frontend: $(salida GatewayUrl)/"
+echo "Frontend: https://$(salida GatewayPublicIp | tr . -).sslip.io:8443/"

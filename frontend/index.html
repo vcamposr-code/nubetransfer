@@ -6,76 +6,62 @@
 <title>NubeTransfer</title>
 <style>
   :root {
-    --azul:#1d4ed8; --azul-claro:#eff6ff; --verde:#15803d; --verde-claro:#f0fdf4;
-    --rojo:#b91c1c; --rojo-claro:#fef2f2; --ambar:#b45309; --ambar-claro:#fffbeb;
-    --gris:#f3f4f6; --borde:#e5e7eb; --texto:#111827; --suave:#6b7280;
+    --azul:#1d4ed8; --verde:#15803d; --verde-claro:#f0fdf4; --rojo:#b91c1c; --rojo-claro:#fef2f2;
+    --ambar:#b45309; --ambar-claro:#fffbeb; --gris:#f3f4f6; --borde:#e5e7eb; --texto:#111827; --suave:#6b7280;
   }
   * { box-sizing:border-box; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:16px; color:var(--texto); background:#f8fafc; }
-  header { background:var(--azul); color:#fff; padding:14px 24px; }
-  .cab { max-width:1100px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+  header { background:var(--azul); color:#fff; }
+  .cab { max-width:1150px; margin:0 auto; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
   header h1 { margin:0; font-size:24px; }
   header p { margin:2px 0 0; font-size:14px; opacity:.85; }
-  #salud { font-size:14px; padding:6px 12px; border-radius:999px; background:#ffffff26; white-space:nowrap; }
-  #salud::before { content:"●"; margin-right:6px; color:#9ca3af; }
-  #salud.up::before { color:#4ade80; } #salud.down::before { color:#f87171; }
-  main { max-width:1100px; margin:0 auto; padding:20px 24px 40px; }
-  .guia { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; font-size:14px; color:var(--suave); }
-  .guia span { background:#fff; border:1px solid var(--borde); border-radius:999px; padding:6px 12px; }
-  .guia b { color:var(--azul); }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-  section { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:20px; }
+  .servicios { display:flex; gap:6px; flex-wrap:wrap; font-size:13px; }
+  .servicios span { padding:4px 10px; border-radius:999px; background:#ffffff26; white-space:nowrap; }
+  .servicios span::before { content:"●"; margin-right:5px; color:#9ca3af; }
+  .servicios .up::before { color:#4ade80; }
+  .servicios .down { background:#b91c1c; } .servicios .down::before { color:#fecaca; }
+  main { max-width:1150px; margin:0 auto; padding:20px 24px 40px; display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  section { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:20px; min-width:0; }
   section.ancho { grid-column:1 / -1; }
-  .titulo { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
-  .paso { width:28px; height:28px; border-radius:50%; background:var(--azul); color:#fff; display:grid; place-items:center; font-weight:700; font-size:15px; flex:none; }
-  h2 { margin:0; font-size:19px; }
-  .ayuda { margin:0 0 14px 38px; font-size:14px; color:var(--suave); }
+  h2 { margin:0 0 4px; font-size:19px; }
+  .ayuda { margin:0 0 12px; font-size:14px; color:var(--suave); }
   label { display:block; font-size:14px; color:#374151; margin:10px 0 4px; font-weight:600; }
-  input { width:100%; font-size:16px; padding:9px 11px; border:1px solid #d1d5db; border-radius:8px; }
-  input:focus { outline:2px solid #93c5fd; border-color:var(--azul); }
-  .fila { display:flex; gap:12px; } .fila > div { flex:1; }
+  input, select { width:100%; font-size:16px; padding:9px 11px; border:1px solid #d1d5db; border-radius:8px; background:#fff; color:var(--texto); }
+  input:focus, select:focus { outline:2px solid #93c5fd; border-color:var(--azul); }
+  .fila { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; } .fila > div { flex:1; min-width:160px; }
   .botones { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
-  button { font-size:15px; padding:9px 14px; border:0; border-radius:8px; background:var(--azul); color:#fff; cursor:pointer; font-weight:600; }
+  button { font-size:15px; padding:9px 14px; border:0; border-radius:8px; background:var(--azul); color:#fff; cursor:pointer; font-weight:600; white-space:nowrap; }
   button:hover { filter:brightness(1.1); }
   button.sec { background:#fff; color:#374151; border:1px solid #d1d5db; }
-  button.chico { font-size:13px; padding:5px 10px; }
-  button:disabled { opacity:.6; cursor:wait; }
-  .ejemplos { margin-top:6px; padding:12px; background:var(--gris); border-radius:8px; font-size:14px; }
-  .ejemplos p { margin:0 0 8px; color:var(--suave); }
-  .ejemplos .botones { margin-top:0; }
+  button.peq { font-size:13px; padding:5px 10px; }
+  button.peligro { background:#fff; color:var(--rojo); border:1px solid #fecaca; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .tabla { max-height:420px; overflow:auto; border:1px solid var(--borde); border-radius:8px; margin-top:12px; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--borde); vertical-align:top; }
-  th { color:var(--suave); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:.02em; }
-  td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  tbody tr.click { cursor:pointer; } tbody tr.click:hover { background:var(--azul-claro); }
-  tbody tr.sel { background:var(--azul-claro); }
-  .vacio { color:var(--suave); font-size:14px; padding:12px 0; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--borde); vertical-align:middle; }
+  th { color:var(--suave); font-weight:600; font-size:12px; text-transform:uppercase; background:#f9fafb; position:sticky; top:0; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#f9fafb; }
+  tr.sel td { background:#eff6ff !important; }
+  td.acciones { text-align:right; white-space:nowrap; } td.acciones button + button { margin-left:6px; }
   .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
-  .b-verde { background:var(--verde-claro); color:var(--verde); }
-  .b-rojo { background:var(--rojo-claro); color:var(--rojo); }
-  .b-ambar { background:var(--ambar-claro); color:var(--ambar); }
-  .b-gris { background:var(--gris); color:#374151; }
-  .resultado { margin-top:16px; border-radius:10px; padding:14px 16px; display:none; border:1px solid; }
-  .resultado.verde { background:var(--verde-claro); border-color:#bbf7d0; }
-  .resultado.rojo { background:var(--rojo-claro); border-color:#fecaca; }
-  .resultado.ambar { background:var(--ambar-claro); border-color:#fde68a; }
-  .resultado h3 { margin:0 0 4px; font-size:17px; }
-  .resultado p { margin:4px 0; font-size:14px; }
-  details { margin-top:8px; font-size:13px; }
-  summary { cursor:pointer; color:var(--suave); }
-  pre { margin:6px 0 0; padding:10px; background:#fff; border:1px solid var(--borde); border-radius:6px; font-size:12px; white-space:pre-wrap; word-break:break-word; }
-  .linea { list-style:none; margin:10px 0 0; padding:0 0 0 4px; }
-  .linea li { position:relative; padding:0 0 14px 24px; font-size:14px; }
-  .linea li::before { content:""; position:absolute; left:4px; top:5px; width:10px; height:10px; border-radius:50%; background:var(--azul); }
-  .linea li::after { content:""; position:absolute; left:8px; top:17px; bottom:0; width:2px; background:var(--borde); }
-  .linea li:last-child::after { display:none; }
-  .linea small { color:var(--suave); display:block; }
-  .leyenda { display:flex; gap:14px; flex-wrap:wrap; font-size:13px; color:var(--suave); margin-top:12px; }
-  .crear { margin-top:16px; padding-top:14px; border-top:1px dashed var(--borde); }
-  .msg { font-size:14px; margin-top:8px; }
-  .msg.ok { color:var(--verde); } .msg.err { color:var(--rojo); }
-  footer { max-width:1100px; margin:0 auto; padding:0 24px 30px; font-size:13px; color:var(--suave); }
-  @media (max-width:820px) { .grid { grid-template-columns:1fr; } .fila { flex-direction:column; gap:0; } }
+  .b-verde { background:var(--verde-claro); color:var(--verde); } .b-rojo { background:var(--rojo-claro); color:var(--rojo); }
+  .b-ambar { background:var(--ambar-claro); color:var(--ambar); } .b-gris { background:var(--gris); color:#374151; }
+  .caja { margin-top:14px; border-radius:10px; padding:12px 14px; border:1px solid; font-size:14px; }
+  .caja.verde { background:var(--verde-claro); border-color:#bbf7d0; } .caja.rojo { background:var(--rojo-claro); border-color:#fecaca; }
+  .caja.ambar { background:var(--ambar-claro); border-color:#fde68a; } .caja.gris { background:var(--gris); border-color:var(--borde); }
+  .caja b.tit { display:block; font-size:16px; margin-bottom:4px; } .caja p { margin:4px 0; }
+  details { margin-top:8px; font-size:13px; } summary { cursor:pointer; color:var(--suave); }
+  pre { margin:6px 0 0; padding:10px; background:#fff; border:1px solid var(--borde); border-radius:6px; font-size:12px; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow:auto; }
+  .vacio { color:var(--suave); font-size:14px; }
+  .linea { list-style:none; margin:8px 0 0; padding:0; }
+  .linea li { position:relative; padding:0 0 10px 22px; }
+  .linea li::before { content:""; position:absolute; left:3px; top:5px; width:10px; height:10px; border-radius:50%; background:var(--azul); }
+  .linea li small { color:var(--suave); margin-left:6px; }
+  .resumen { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; margin:4px 0 8px; }
+  .resumen .saldo { font-size:28px; font-weight:800; }
+  footer { max-width:1150px; margin:0 auto; padding:0 24px 30px; font-size:13px; color:var(--suave); }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -83,301 +69,250 @@
   <div class="cab">
     <div>
       <h1>NubeTransfer</h1>
-      <p>Simulador de transferencias bancarias · montos y cuentas 100% ficticios</p>
+      <p>Simulador de transferencias bancarias · cuentas y montos 100% ficticios</p>
     </div>
-    <span id="salud">Verificando conexión…</span>
+    <div class="servicios" title="Estado de cada componente, se revisa cada 10 segundos">
+      <span id="s-gateway">Gateway</span><span id="s-cuentas">Cuentas</span>
+      <span id="s-transferencias">Transferencias</span><span id="s-auditoria">Auditoría</span>
+    </div>
   </div>
 </header>
 
 <main>
-  <div class="guia">
-    <span><b>1.</b> Revisa las cuentas y sus saldos</span>
-    <span><b>2.</b> Haz una transferencia</span>
-    <span><b>3.</b> Mira el historial de la transferencia</span>
-    <span><b>4.</b> Revisa los eventos de auditoría</span>
-  </div>
+  <!-- 1. CUENTAS -->
+  <section class="ancho">
+    <h2>Cuentas</h2>
+    <p class="ayuda">Haz clic en una cuenta para ver su saldo y sus transferencias. Las cuentas se guardan en la base de datos (Amazon RDS).</p>
+    <div class="fila">
+      <div style="flex:2"><label for="nTitular">Nombre del titular</label><input id="nTitular" placeholder="Ej: María Pérez" maxlength="100"></div>
+      <div><label for="nSaldo">Saldo inicial</label><input id="nSaldo" class="monto" inputmode="numeric" placeholder="0" value="100.000"></div>
+      <div style="flex:0"><button id="nCrear">Crear cuenta</button></div>
+    </div>
+    <div id="nRes"></div>
+    <div class="fila" style="margin-top:16px">
+      <div><input id="filtro" placeholder="Buscar por nombre o número…"></div>
+      <div style="flex:0"><button class="sec" id="recargar">Actualizar</button></div>
+    </div>
+    <div class="tabla"><table>
+      <thead><tr><th>N°</th><th>Número</th><th>Titular</th><th class="num">Saldo</th><th>Estado</th><th class="num">Acciones</th></tr></thead>
+      <tbody id="listaCuentas"><tr><td colspan="6" class="vacio">Cargando…</td></tr></tbody>
+    </table></div>
+    <div id="accionRes"></div>
+  </section>
 
-  <div class="grid">
-    <!-- 1. CUENTAS -->
-    <section>
-      <div class="titulo"><span class="paso">1</span><h2>Cuentas</h2></div>
-      <p class="ayuda">Saldo actual de cada cuenta. Se actualiza solo después de cada transferencia.</p>
-      <table>
-        <thead><tr><th>N°</th><th>Titular</th><th class="num">Saldo</th><th>Estado</th></tr></thead>
-        <tbody id="tablaCuentas"><tr><td colspan="4" class="vacio">Cargando…</td></tr></tbody>
-      </table>
-      <div class="botones">
-        <button class="sec chico" id="btnRefrescar">Actualizar saldos</button>
-      </div>
-      <div class="crear">
-        <label style="margin-top:0">Crear una cuenta de prueba</label>
-        <div class="fila">
-          <div><input id="titular" placeholder="Nombre del titular" value="Cliente Demo"></div>
-          <div><input id="saldoIni" type="number" min="0" placeholder="Saldo inicial" value="20000"></div>
-        </div>
-        <div class="botones"><button class="sec" id="btnCrear">Crear cuenta</button></div>
-        <div id="msgCuenta" class="msg"></div>
-      </div>
-    </section>
+  <!-- 2. TRANSFERIR -->
+  <section>
+    <h2>Transferir</h2>
+    <p class="ayuda">El dinero sale de la cuenta de origen y llega a la de destino. Si algo falla, no se pierde dinero.</p>
+    <label for="tOrigen">Desde</label><select id="tOrigen"></select>
+    <label for="tDestino">Hacia</label><select id="tDestino"></select>
+    <label for="tMonto">Monto</label><input id="tMonto" class="monto" inputmode="numeric" value="10.000">
+    <div class="botones">
+      <button id="tEnviar">Transferir</button>
+      <button class="sec" id="tRepetir" disabled title="Envía la misma solicitud otra vez, con la misma clave">Enviar de nuevo la misma (duplicado)</button>
+    </div>
+    <div id="tRes"></div>
+  </section>
 
-    <!-- 2. TRANSFERIR -->
-    <section>
-      <div class="titulo"><span class="paso">2</span><h2>Nueva transferencia</h2></div>
-      <p class="ayuda">Mueve dinero de una cuenta a otra. El sistema valida el monto, que las cuentas existan y que haya saldo.</p>
-      <div class="fila">
-        <div><label for="origen">Desde la cuenta N°</label><input id="origen" type="number" min="1" value="1"></div>
-        <div><label for="destino">Hacia la cuenta N°</label><input id="destino" type="number" min="1" value="2"></div>
-      </div>
-      <label for="monto">Monto (CLP)</label>
-      <input id="monto" type="number" min="1" value="10000">
-      <div class="botones">
-        <button id="btnTransferir">Transferir</button>
-        <button class="sec" id="btnRepetir" title="Reenvía exactamente la misma solicitud (misma clave de idempotencia)">Reenviar la misma (probar duplicado)</button>
-      </div>
+  <!-- 3. DETALLE DE LA CUENTA -->
+  <section>
+    <h2>Detalle de la cuenta</h2>
+    <div id="detalle" class="vacio">Selecciona una cuenta en la tabla de arriba.</div>
+  </section>
 
-      <div class="ejemplos">
-        <p>Casos de prueba rápidos (rellenan el formulario y transfieren):</p>
-        <div class="botones">
-          <button class="sec chico" data-caso="ok">✔ Exitosa (1 → 2, $10.000)</button>
-          <button class="sec chico" data-caso="fondos">✖ Sin fondos (3 → 2, $50.000)</button>
-          <button class="sec chico" data-caso="bloqueada">↺ Cuenta bloqueada (1 → 4): se compensa</button>
-        </div>
-      </div>
-
-      <div id="resultado" class="resultado"></div>
-      <details style="margin-top:12px">
-        <summary>Clave de idempotencia (avanzado)</summary>
-        <p style="font-size:13px;color:var(--suave);margin:6px 0">Cada transferencia nueva lleva una clave única. Si se reenvía con la misma clave, el sistema devuelve la transferencia original y no mueve dinero dos veces.</p>
-        <input id="clave" style="font-size:13px;font-family:ui-monospace,Consolas,monospace">
-      </details>
-    </section>
-
-    <!-- 3. TRANSFERENCIAS E HISTORIAL -->
-    <section class="ancho">
-      <div class="titulo"><span class="paso">3</span><h2>Transferencias de una cuenta</h2></div>
-      <p class="ayuda">Haz clic en una transferencia para ver paso a paso qué hizo la Saga (débito, crédito y, si falló, la compensación).</p>
-      <div class="fila" style="align-items:flex-end;max-width:420px">
-        <div><label for="cuentaHist">Cuenta N°</label><input id="cuentaHist" type="number" min="1" value="1"></div>
-        <div style="flex:0"><button id="btnListar">Ver</button></div>
-      </div>
-      <div class="grid" style="margin-top:14px;gap:16px">
-        <div>
-          <table>
-            <thead><tr><th>Fecha</th><th>De → A</th><th class="num">Monto</th><th>Estado</th></tr></thead>
-            <tbody id="tablaTransf"></tbody>
-          </table>
-        </div>
-        <div id="historial" style="background:var(--gris);border-radius:10px;padding:14px">
-          <div class="vacio" style="padding:0">Selecciona una transferencia para ver su historial.</div>
-        </div>
-      </div>
-      <div class="leyenda">
-        <span><span class="badge b-verde">COMPLETADA</span> el dinero llegó</span>
-        <span><span class="badge b-rojo">RECHAZADA</span> no se movió dinero</span>
-        <span><span class="badge b-ambar">COMPENSADA</span> se debitó, el crédito falló y se devolvió el dinero</span>
-      </div>
-    </section>
-
-    <!-- 4. AUDITORIA -->
-    <section class="ancho">
-      <div class="titulo"><span class="paso">4</span><h2>Auditoría</h2></div>
-      <p class="ayuda">Cada transferencia terminada publica un evento en la cola Amazon SQS y el servicio de auditoría lo registra. Si un evento llega repetido, se cuenta pero no se duplica.</p>
-      <div class="botones" style="margin-top:0"><button class="sec chico" id="btnAuditoria">Actualizar eventos</button></div>
-      <table style="margin-top:10px">
-        <thead><tr><th>Recibido</th><th>Evento</th><th>Transferencia</th><th class="num">Veces recibido</th></tr></thead>
-        <tbody id="tablaAud"></tbody>
-      </table>
-    </section>
-  </div>
+  <!-- 4. AUDITORIA -->
+  <section class="ancho">
+    <h2>Auditoría de la última transferencia</h2>
+    <p class="ayuda">Eventos que el servicio de transferencias publica en la cola Amazon SQS y que el servicio de auditoría recibe y guarda. Llegan unos segundos después.</p>
+    <div id="auditoria" class="vacio">Aún no se ha hecho una transferencia.</div>
+  </section>
 </main>
-<footer>Proyecto Cloud Banking Lab · UTEM · Equipo Dijkstra. Todas las llamadas pasan por el gateway Nginx (entrada única).</footer>
+<footer>Proyecto Cloud Banking Lab · UTEM · Equipo Dijkstra. Todas las llamadas pasan por el gateway Nginx (entrada única) hacia los microservicios en AWS.</footer>
 
 <script>
 // Todas las llamadas van al mismo gateway Nginx que sirve esta pagina (mismo origen, sin CORS).
 const $ = (id) => document.getElementById(id);
-const clp = (n) => Number(n).toLocaleString("es-CL", { style:"currency", currency:"CLP", maximumFractionDigits:0 });
-const fecha = (s) => s ? new Date(s).toLocaleString("es-CL", { dateStyle:"short", timeStyle:"medium" }) : "";
+const miles = (n) => Math.round(Number(n)).toLocaleString("es-CL");                  // 1234567 -> "1.234.567"
+const clp = (n) => (Number(n) < 0 ? "−$" : "$") + miles(Math.abs(Number(n)));          // 1234567 -> "$1.234.567"
+const leerMonto = (el) => Number(String(el.value).replace(/\D/g, "") || 0);            // "1.234.567" -> 1234567
+const hora = (s) => s ? new Date(s).toLocaleTimeString("es-CL") : "";
+const fecha = (s) => s ? new Date(s).toLocaleString("es-CL", { dateStyle:"short", timeStyle:"short" }) : "";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-const corto = (id) => String(id || "").slice(0, 8);
+const nuevaClave = () => "web-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
-const CUENTAS_BASE = [1, 2, 3, 4];
-let cuentasVisibles = JSON.parse(localStorage.getItem("nt-cuentas") || "null") || CUENTAS_BASE.slice();
-let ultimaSolicitud = null;
-
-const COLOR_ESTADO = { COMPLETADA:"b-verde", ACTIVA:"b-verde", RECHAZADA:"b-rojo", BLOQUEADA:"b-rojo",
-  REQUIERE_REVISION:"b-rojo", COMPENSADA:"b-ambar", COMPENSANDO:"b-ambar", EN_VERIFICACION:"b-ambar" };
-const badge = (e) => `<span class="badge ${COLOR_ESTADO[e] || "b-gris"}">${esc(e)}</span>`;
-
+const COLOR = { COMPLETADA:"b-verde", ACTIVA:"b-verde", RECHAZADA:"b-rojo", BLOQUEADA:"b-rojo", REQUIERE_REVISION:"b-rojo", CERRADA:"b-gris",
+  COMPENSADA:"b-ambar", COMPENSANDO:"b-ambar", EN_VERIFICACION:"b-ambar", CREADA:"b-gris", DEBITADA:"b-gris" };
+const badge = (e) => `<span class="badge ${COLOR[e] || "b-gris"}">${esc(e)}</span>`;
 const MENSAJES = {
-  FONDOS_INSUFICIENTES: "La cuenta de origen no tiene saldo suficiente.",
-  CUENTA_NO_EXISTE: "Una de las cuentas no existe.",
-  MISMA_CUENTA: "La cuenta de origen y la de destino son la misma.",
-  MONTO_INVALIDO: "El monto debe ser mayor que cero.",
-  DATOS_INVALIDOS: "Faltan datos o tienen un formato incorrecto.",
-  CUENTA_BLOQUEADA: "La cuenta está bloqueada.",
-  IDEMPOTENCY_KEY_REUTILIZADA: "Esa clave ya se usó para una transferencia distinta. Genera una nueva.",
-  SERVICIO_NO_DISPONIBLE: "El servicio de cuentas no responde. La transferencia quedó pendiente y se reintentará sola.",
-  TRANSFERENCIA_NO_EXISTE: "La transferencia no existe.",
-  ACCESO_DENEGADO: "Acceso denegado por el gateway.",
-  DEMASIADAS_PETICIONES: "Demasiadas solicitudes seguidas. Espera un segundo e intenta de nuevo."
+  FONDOS_INSUFICIENTES:"La cuenta de origen no tiene saldo suficiente.", CUENTA_NO_EXISTE:"La cuenta no existe.",
+  MISMA_CUENTA:"La cuenta de origen y la de destino son la misma.", MONTO_INVALIDO:"El monto debe ser mayor que cero.",
+  CUENTA_BLOQUEADA:"La cuenta está bloqueada o cerrada.", IDEMPOTENCY_KEY_REUTILIZADA:"Esa clave ya se usó para otra transferencia distinta.",
+  SERVICIO_NO_DISPONIBLE:"Un servicio no responde en este momento. La transferencia quedó registrada y se completará sola cuando vuelva.",
+  DEMASIADAS_PETICIONES:"Demasiadas solicitudes seguidas (límite del gateway). Espera unos segundos.",
+  ESTADO_NO_PERMITIDO:"Esa acción no se puede hacer en el estado actual de la cuenta."
 };
-
-function nuevaClave() {
-  // crypto.randomUUID solo existe en HTTPS; con HTTP se arma una clave aleatoria igual de unica para la demo.
-  const r = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2);
-  $("clave").value = "web-" + r;
-}
+const msg = (d, status) => MENSAJES[d?.codigo] || d?.mensaje || (status ? "Error HTTP " + status : "Sin conexión con el gateway");
 
 async function api(metodo, ruta, cuerpo, cabeceras) {
-  const opciones = { method: metodo, headers: Object.assign({}, cabeceras) };
-  if (cuerpo !== undefined) { opciones.headers["Content-Type"] = "application/json"; opciones.body = JSON.stringify(cuerpo); }
-  const r = await fetch(ruta, opciones);
-  let datos; try { datos = await r.json(); } catch { datos = null; }
-  return { status: r.status, ok: r.ok, datos, correlationId: r.headers.get("X-Correlation-Id"),
-           repetida: r.headers.get("Idempotent-Replayed") === "true" };
+  const op = { method: metodo, headers: Object.assign({}, cabeceras) };
+  if (cuerpo !== undefined) { op.headers["Content-Type"] = "application/json"; op.body = JSON.stringify(cuerpo); }
+  try {
+    const t0 = performance.now();
+    const r = await fetch(ruta, op);
+    let datos; try { datos = await r.json(); } catch { datos = null; }
+    return { status:r.status, ok:r.ok, datos, ms:Math.round(performance.now() - t0),
+             repetida:r.headers.get("Idempotent-Replayed") === "true", correlationId:r.headers.get("X-Correlation-Id") };
+  } catch (e) { return { status:0, ok:false, datos:null, ms:0 }; }
+}
+const tecnico = (r) => `<details><summary>Detalle técnico (HTTP ${r.status}${r.ms ? ", " + r.ms + " ms" : ""})</summary><pre>${esc(
+  (r.correlationId ? "X-Correlation-Id: " + r.correlationId + "\n" : "") + (r.repetida ? "Idempotent-Replayed: true\n" : "") + JSON.stringify(r.datos, null, 2))}</pre></details>`;
+const caja = (color, titulo, cuerpo) => `<div class="caja ${color}"><b class="tit">${titulo}</b>${cuerpo || ""}</div>`;
+
+// Montos: se escriben solo los numeros y el punto de miles se agrega solo
+document.querySelectorAll("input.monto").forEach((el) => el.addEventListener("input", () => {
+  const n = el.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  el.value = n ? miles(n) : "";
+}));
+
+// ---------------------------------------------------------------- estado de los servicios
+async function revisarServicios() {
+  const marca = (id, up) => { $(id).className = up ? "up" : "down"; };
+  const [g, c, t, a] = await Promise.all([api("GET", "/health"), api("GET", "/cuentas/1/saldo"),
+    api("GET", "/transferencias/00000000-0000-0000-0000-000000000000"), api("GET", "/auditoria/eventos?transferId=00000000-0000-0000-0000-000000000000")]);
+  marca("s-gateway", g.ok); marca("s-cuentas", c.status === 200 || c.status === 404);
+  marca("s-transferencias", t.status === 404 || t.status === 200); marca("s-auditoria", a.ok);
 }
 
-// ---------------------------------------------------------------- 1. Cuentas
+// ---------------------------------------------------------------- cuentas
+let cuentas = [], seleccionada = null;
+const etiqueta = (c) => `${c.numero} · ${c.titular} · ${clp(c.saldo)}${c.estado !== "ACTIVA" ? " (" + c.estado + ")" : ""}`;
+
 async function cargarCuentas() {
-  const filas = await Promise.all(cuentasVisibles.map(async (id) => {
-    const r = await api("GET", "/cuentas/" + encodeURIComponent(id));
-    if (!r.ok) return `<tr><td>${esc(id)}</td><td colspan="3" class="vacio">${esc(MENSAJES[r.datos?.codigo] || "HTTP " + r.status)}</td></tr>`;
-    const c = r.datos;
-    return `<tr><td>${esc(c.id)}</td><td>${esc(c.titular)}</td><td class="num">${clp(c.saldo)}</td><td>${badge(c.estado)}</td></tr>`;
-  }));
-  $("tablaCuentas").innerHTML = filas.join("");
+  const r = await api("GET", "/cuentas");
+  if (!r.ok) { $("listaCuentas").innerHTML = `<tr><td colspan="6" class="vacio">${esc(msg(r.datos, r.status))}</td></tr>`; return; }
+  cuentas = r.datos;
+  pintarCuentas(); pintarSelectores();
+  if (seleccionada && !cuentas.some((c) => c.id === seleccionada)) { seleccionada = null; $("detalle").innerHTML = `<span class="vacio">Selecciona una cuenta en la tabla de arriba.</span>`; }
+}
+function pintarCuentas() {
+  const f = $("filtro").value.trim().toLowerCase();
+  const lista = cuentas.filter((c) => !f || c.titular.toLowerCase().includes(f) || c.numero.toLowerCase().includes(f) || String(c.id) === f);
+  $("listaCuentas").innerHTML = lista.length ? lista.map((c) => `
+    <tr class="click ${c.id === seleccionada ? "sel" : ""}" data-id="${c.id}">
+      <td>${c.id}</td><td>${esc(c.numero)}</td><td>${esc(c.titular)}</td><td class="num"><b>${clp(c.saldo)}</b></td><td>${badge(c.estado)}</td>
+      <td class="acciones">
+        ${c.estado === "ACTIVA" ? `<button class="sec peq" data-accion="bloquear" data-id="${c.id}">Bloquear</button>` : `<button class="sec peq" data-accion="desbloquear" data-id="${c.id}">Desbloquear</button>`}
+        <button class="peligro peq" data-accion="cerrar" data-id="${c.id}" title="Cierra la cuenta: deja de operar y sale de la lista">Cerrar</button>
+      </td></tr>`).join("") : `<tr><td colspan="6" class="vacio">No hay cuentas que coincidan.</td></tr>`;
+}
+function pintarSelectores() {
+  for (const id of ["tOrigen", "tDestino"]) {
+    const sel = $(id), antes = sel.value;
+    sel.innerHTML = cuentas.map((c) => `<option value="${c.id}">${esc(etiqueta(c))}</option>`).join("");
+    if (antes && cuentas.some((c) => String(c.id) === antes)) sel.value = antes;
+    else if (id === "tDestino" && cuentas.length > 1) sel.selectedIndex = 1;
+  }
 }
 
 async function crearCuenta() {
-  const r = await api("POST", "/cuentas", { titular: $("titular").value, saldoInicial: Number($("saldoIni").value) });
-  const m = $("msgCuenta");
-  if (r.ok) {
-    m.className = "msg ok"; m.textContent = `Cuenta N° ${r.datos.id} creada con ${clp(r.datos.saldo)}.`;
-    if (!cuentasVisibles.includes(r.datos.id)) cuentasVisibles.push(r.datos.id);
-    localStorage.setItem("nt-cuentas", JSON.stringify(cuentasVisibles));
-    cargarCuentas();
-  } else {
-    m.className = "msg err"; m.textContent = MENSAJES[r.datos?.codigo] || r.datos?.mensaje || "Error HTTP " + r.status;
-  }
+  const titular = $("nTitular").value.trim();
+  const r = await api("POST", "/cuentas", { titular, saldoInicial: leerMonto($("nSaldo")) });
+  $("nRes").innerHTML = r.ok
+    ? caja("verde", "Cuenta creada correctamente", `<p>Cuenta <b>${esc(r.datos.numero)}</b> (N° ${r.datos.id}) a nombre de ${esc(r.datos.titular)}, con saldo ${clp(r.datos.saldo)}. Quedó guardada en la base de datos.</p>`)
+    : caja("rojo", "No se pudo crear la cuenta", `<p>${esc(r.status === 400 ? "Revisa los datos: " + (r.datos?.mensaje || "") : msg(r.datos, r.status))}</p>`) + tecnico(r);
+  if (r.ok) { $("nTitular").value = ""; seleccionada = r.datos.id; await cargarCuentas(); verDetalle(r.datos.id); }
 }
 
-// ---------------------------------------------------------------- 2. Transferir
-function pintarResultado(r, cuerpo) {
-  const el = $("resultado");
-  const d = r.datos || {};
-  let color, titulo, texto;
-  if (r.repetida) {
-    color = "ambar"; titulo = "Duplicado detectado: no se movió dinero otra vez";
-    texto = `Esta solicitud ya se había procesado con la misma clave. Se devolvió la transferencia original (${badge(d.estado)}).`;
-  } else if (d.estado === "COMPLETADA") {
-    color = "verde"; titulo = "Transferencia completada";
-    texto = `Se transfirieron ${clp(d.monto)} de la cuenta ${esc(d.origenId)} a la cuenta ${esc(d.destinoId)}.`;
-  } else if (d.estado === "COMPENSADA") {
-    color = "ambar"; titulo = "Transferencia compensada (Saga)";
-    texto = `Se debitó la cuenta ${esc(d.origenId)}, pero el abono a la cuenta ${esc(d.destinoId)} falló (${esc(MENSAJES[d.codigoError] || d.codigoError)}). ` +
-            `El sistema devolvió el dinero automáticamente: el saldo de origen quedó igual que antes.`;
-  } else if (r.ok) {
-    color = "ambar"; titulo = "Transferencia en proceso (" + esc(d.estado) + ")";
-    texto = "Se terminará automáticamente. Revisa su historial en unos segundos.";
-  } else {
-    color = "rojo"; titulo = "Transferencia rechazada";
-    texto = esc(MENSAJES[d.codigo] || d.mensaje || "Error HTTP " + r.status) + " No se movió dinero.";
-    if (r.status === 429) titulo = "Demasiadas solicitudes";
-  }
-  el.className = "resultado " + color;
-  el.style.display = "block";
-  el.innerHTML = `<h3>${titulo}</h3><p>${texto}</p>` +
-    `<details><summary>Detalle técnico (HTTP ${r.status})</summary><pre>${esc(
-      "HTTP " + r.status + (r.repetida ? "  Idempotent-Replayed: true" : "") +
-      (r.correlationId ? "\nX-Correlation-Id: " + r.correlationId : "") +
-      "\nIdempotency-Key: " + (cuerpo?.clave || "") + "\n\n" + JSON.stringify(r.datos, null, 2))}</pre></details>`;
-  const id = d.id || d.transferId;
-  if (id) mostrarHistorial(id);
+async function cambiarEstado(id, accion) {
+  const c = cuentas.find((x) => x.id === id);
+  if (accion === "cerrar" && !confirm(`¿Cerrar la cuenta ${c.numero} de ${c.titular}?\n\nUna cuenta cerrada ya no puede enviar ni recibir dinero y deja de aparecer en la lista. Su historial se conserva en la base de datos.`)) return;
+  const r = await api("POST", `/cuentas/${id}/${accion}`);
+  const texto = { bloquear:"bloqueada: no puede enviar ni recibir dinero", desbloquear:"desbloqueada: vuelve a operar normal", cerrar:"cerrada: ya no opera y sale de la lista" }[accion];
+  $("accionRes").innerHTML = r.ok ? caja("verde", `Cuenta ${esc(c.numero)} ${texto}`) : caja("rojo", "No se pudo hacer la acción", `<p>${esc(r.datos?.mensaje || msg(r.datos, r.status))}</p>`);
+  setTimeout(() => { $("accionRes").innerHTML = ""; }, 6000);
+  await cargarCuentas();
+  if (seleccionada === id) verDetalle(id);
 }
 
-async function enviar(cuerpo, clave, boton) {
-  boton.disabled = true;
-  try {
-    const r = await api("POST", "/transferencias", cuerpo, { "Idempotency-Key": clave });
-    ultimaSolicitud = { cuerpo, clave };
-    pintarResultado(r, { clave });
-    $("cuentaHist").value = cuerpo.origenId;
-    await Promise.all([cargarCuentas(), listar()]);
-    // el evento llega a auditoria de forma asincrona (outbox -> SQS -> consumidor)
-    setTimeout(auditoria, 3000); setTimeout(auditoria, 8000);
-  } finally { boton.disabled = false; }
+async function verDetalle(id) {
+  seleccionada = id; pintarCuentas();
+  const [rc, rt] = await Promise.all([api("GET", "/cuentas/" + id), api("GET", "/transferencias?cuentaId=" + id)]);
+  if (!rc.ok) { $("detalle").innerHTML = caja("rojo", "No se pudo consultar la cuenta", `<p>${esc(msg(rc.datos, rc.status))}</p>`); return; }
+  const c = rc.datos;
+  let html = `<div class="vacio">${esc(c.numero)} · ${esc(c.titular)}</div><div class="resumen"><span class="saldo">${clp(c.saldo)}</span>${badge(c.estado)}</div>`;
+  if (!rt.ok) html += `<p class="vacio">${esc(msg(rt.datos, rt.status))}</p>`;
+  else if (!rt.datos.length) html += `<p class="vacio">Esta cuenta no tiene transferencias.</p>`;
+  else html += `<div class="tabla" style="max-height:300px"><table><thead><tr><th>Fecha</th><th>Detalle</th><th class="num">Monto</th><th>Estado</th></tr></thead><tbody>` +
+    rt.datos.slice(0, 30).map((t) => {
+      const sale = t.origenId === id;
+      return `<tr class="click" data-transf="${esc(t.id)}"><td>${fecha(t.creadaEn)}</td><td>${sale ? "Enviada a N° " + t.destinoId : "Recibida de N° " + t.origenId}</td>` +
+             `<td class="num">${sale ? "−" : "+"}${clp(t.monto)}</td><td>${badge(t.estado)}</td></tr>`;
+    }).join("") + `</tbody></table></div><p class="vacio" style="margin-top:6px">Haz clic en una transferencia para ver sus pasos.</p><div id="pasos"></div>`;
+  $("detalle").innerHTML = html;
 }
 
-function transferir() {
-  nuevaClave();
-  const cuerpo = { origenId: Number($("origen").value), destinoId: Number($("destino").value), monto: Number($("monto").value) };
-  enviar(cuerpo, $("clave").value, $("btnTransferir"));
+async function lineaTiempo(id) {
+  const h = await api("GET", "/transferencias/" + id + "/historial");
+  if (!h.ok) return "";
+  return `<ul class="linea">` + h.datos.map((p) => `<li>${badge(p.estadoNuevo)} ${esc(p.motivo)}<small>${hora(p.ocurridoEn)}</small></li>`).join("") + `</ul>`;
 }
 
-function repetir() {
-  if (!ultimaSolicitud) { transferir(); return; }
-  enviar(ultimaSolicitud.cuerpo, ultimaSolicitud.clave, $("btnRepetir"));
+// ---------------------------------------------------------------- transferir
+let ultima = null;   // { origen, destino, monto, clave }
+async function transferir(repetir) {
+  const p = repetir && ultima ? ultima : { origen:Number($("tOrigen").value), destino:Number($("tDestino").value), monto:leerMonto($("tMonto")), clave:nuevaClave() };
+  ultima = p;
+  $("tEnviar").disabled = true;
+  const r = await api("POST", "/transferencias", { origenId:p.origen, destinoId:p.destino, monto:p.monto }, { "Idempotency-Key": p.clave });
+  $("tEnviar").disabled = false; $("tRepetir").disabled = false;
+  const t = r.datos || {};
+  const nombre = (id) => { const c = cuentas.find((x) => x.id === id); return c ? `${c.numero} (${c.titular})` : "N° " + id; };
+  let html;
+  if (r.repetida) html = caja("verde", "Duplicado detectado: no se cobró de nuevo",
+    `<p>Esta solicitud ya se había recibido (misma clave de idempotencia). Se devuelve la misma transferencia ${badge(t.estado)} sin mover dinero otra vez.</p>`);
+  else if (t.estado === "COMPLETADA") html = caja("verde", "Transferencia realizada", `<p>Se transfirieron <b>${clp(t.monto)}</b> desde ${esc(nombre(p.origen))} hacia ${esc(nombre(p.destino))}.</p>`);
+  else if (t.estado === "COMPENSADA") html = caja("ambar", "No se pudo completar: el dinero fue devuelto",
+    `<p>${esc(MENSAJES[t.codigoError] || t.motivo)} Se había descontado el monto del origen, falló el abono en el destino y el sistema lo devolvió automáticamente (compensación).</p>`);
+  else if (r.status === 503) html = caja("ambar", "Servicio no disponible: transferencia en espera", `<p>${esc(msg(t, r.status))}</p>`);
+  else if (r.status === 409) html = caja("rojo", "Solicitud rechazada", `<p>${esc(msg(t, r.status))}</p>`);
+  else html = caja("rojo", "Transferencia rechazada", `<p>${esc(msg(t, r.status))} No se movió dinero.</p>`);
+  const tid = t.id || t.transferId;
+  if (tid) html = html.replace(/<\/div>$/, await lineaTiempo(tid) + "</div>");
+  $("tRes").innerHTML = html + tecnico(r);
+  await cargarCuentas();
+  verDetalle(p.origen);
+  if (tid) { $("auditoria").innerHTML = `<span class="vacio">Esperando eventos de la transferencia ${esc(String(tid).slice(0, 8))}…</span>`;
+             [3000, 8000, 15000].forEach((ms) => setTimeout(() => verAuditoria(tid), ms)); }
 }
 
-const CASOS = { ok: [1, 2, 10000], fondos: [3, 2, 50000], bloqueada: [1, 4, 5000] };
-function caso(nombre) {
-  const [o, d, m] = CASOS[nombre];
-  $("origen").value = o; $("destino").value = d; $("monto").value = m;
-  transferir();
+async function verAuditoria(tid) {
+  const r = await api("GET", "/auditoria/eventos?transferId=" + encodeURIComponent(tid));
+  if (!r.ok) { $("auditoria").innerHTML = `<span class="vacio">${esc(msg(r.datos, r.status))}</span>`; return; }
+  if (!r.datos.length) { $("auditoria").innerHTML = `<span class="vacio">Aún no llegan eventos de la transferencia ${esc(String(tid).slice(0, 8))}… (la cola los entrega en unos segundos)</span>`; return; }
+  $("auditoria").innerHTML = `<div class="tabla"><table><thead><tr><th>Recibido</th><th>Evento (desde SQS)</th><th>Transferencia</th><th class="num">Monto</th><th>Estado</th><th class="num">Veces recibido</th></tr></thead><tbody>` +
+    r.datos.map((e) => `<tr><td>${hora(e.recibidoEn)}</td><td><b>${esc(e.tipo)}</b></td><td>${esc(String(e.transferId).slice(0, 8))}…</td>` +
+                       `<td class="num">${e.payload?.monto != null ? clp(e.payload.monto) : ""}</td><td>${e.payload?.estado ? badge(e.payload.estado) : ""}</td>` +
+                       `<td class="num">${esc(e.vecesRecibido)}</td></tr>`).join("") + `</tbody></table></div>`;
 }
 
-// ---------------------------------------------------------------- 3. Transferencias e historial
-async function listar() {
-  const r = await api("GET", "/transferencias?cuentaId=" + encodeURIComponent($("cuentaHist").value));
-  if (!r.ok) { $("tablaTransf").innerHTML = `<tr><td colspan="4" class="vacio">${esc(MENSAJES[r.datos?.codigo] || "HTTP " + r.status)}</td></tr>`; return; }
-  if (!r.datos.length) { $("tablaTransf").innerHTML = `<tr><td colspan="4" class="vacio">Esta cuenta aún no tiene transferencias.</td></tr>`; return; }
-  $("tablaTransf").innerHTML = r.datos.slice(0, 15).map((t) =>
-    `<tr class="click" data-id="${esc(t.id)}"><td>${fecha(t.creadaEn)}</td><td>${esc(t.origenId)} → ${esc(t.destinoId)}</td>` +
-    `<td class="num">${clp(t.monto)}</td><td>${badge(t.estado)}</td></tr>`).join("");
-}
+// ---------------------------------------------------------------- eventos
+$("nCrear").onclick = crearCuenta;
+$("recargar").onclick = cargarCuentas;
+$("filtro").oninput = pintarCuentas;
+$("tEnviar").onclick = () => transferir(false);
+$("tRepetir").onclick = () => transferir(true);
+$("listaCuentas").onclick = (e) => {
+  const b = e.target.closest("button[data-accion]");
+  if (b) { e.stopPropagation(); cambiarEstado(Number(b.dataset.id), b.dataset.accion); return; }
+  const tr = e.target.closest("tr[data-id]"); if (tr) verDetalle(Number(tr.dataset.id));
+};
+$("detalle").onclick = async (e) => {
+  const tr = e.target.closest("tr[data-transf]"); if (!tr) return;
+  $("pasos").innerHTML = caja("gris", "Pasos de la transferencia " + esc(tr.dataset.transf.slice(0, 8)) + "…", await lineaTiempo(tr.dataset.transf));
+};
 
-async function mostrarHistorial(id) {
-  document.querySelectorAll("#tablaTransf tr").forEach((tr) => tr.classList.toggle("sel", tr.dataset.id === id));
-  const [t, h] = await Promise.all([api("GET", "/transferencias/" + encodeURIComponent(id)),
-                                    api("GET", "/transferencias/" + encodeURIComponent(id) + "/historial")]);
-  if (!h.ok) { $("historial").innerHTML = `<div class="vacio">No se pudo cargar el historial (HTTP ${h.status}).</div>`; return; }
-  const cab = t.ok ? `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">` +
-      `<b>Transferencia ${esc(corto(id))}… · ${clp(t.datos.monto)}</b>${badge(t.datos.estado)}</div>` : "";
-  $("historial").innerHTML = cab + `<ul class="linea">` + h.datos.map((p) =>
-    `<li>${badge(p.estadoNuevo)} ${esc(p.motivo)}<small>${fecha(p.ocurridoEn)}</small></li>`).join("") + `</ul>`;
-}
-
-// ---------------------------------------------------------------- 4. Auditoria
-const TIPOS = { TransferenciaCompletada:"Transferencia completada", TransferenciaCompensada:"Transferencia compensada",
-                TransferenciaRechazada:"Transferencia rechazada" };
-async function auditoria() {
-  const r = await api("GET", "/auditoria/eventos");
-  if (!r.ok) { $("tablaAud").innerHTML = `<tr><td colspan="4" class="vacio">HTTP ${r.status}</td></tr>`; return; }
-  if (!r.datos.length) { $("tablaAud").innerHTML = `<tr><td colspan="4" class="vacio">Aún no hay eventos.</td></tr>`; return; }
-  $("tablaAud").innerHTML = r.datos.slice(0, 10).map((e) =>
-    `<tr><td>${fecha(e.recibidoEn)}</td><td>${esc(TIPOS[e.tipo] || e.tipo)}</td>` +
-    `<td><code title="${esc(e.transferId)}">${esc(corto(e.transferId))}…</code></td><td class="num">${esc(e.vecesRecibido)}</td></tr>`).join("");
-}
-
-async function salud() {
-  try {
-    const r = await api("GET", "/health");
-    const up = r.datos?.status === "UP";
-    $("salud").className = up ? "up" : "down";
-    $("salud").textContent = up ? "Sistema en línea" : "Gateway con problemas";
-  } catch { $("salud").className = "down"; $("salud").textContent = "Sin conexión"; }
-}
-
-$("btnTransferir").onclick = transferir;
-$("btnRepetir").onclick = repetir;
-$("btnRefrescar").onclick = cargarCuentas;
-$("btnCrear").onclick = crearCuenta;
-$("btnListar").onclick = listar;
-$("btnAuditoria").onclick = auditoria;
-document.querySelectorAll("[data-caso]").forEach((b) => b.onclick = () => caso(b.dataset.caso));
-$("tablaTransf").onclick = (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) mostrarHistorial(tr.dataset.id); };
-nuevaClave(); salud(); cargarCuentas(); listar(); auditoria();
-setInterval(salud, 15000);
+cargarCuentas(); revisarServicios();
+setInterval(revisarServicios, 10000);
 </script>
 </body>
 </html>

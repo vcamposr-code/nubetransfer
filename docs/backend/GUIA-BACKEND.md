@@ -224,6 +224,8 @@ El cambio de estado y el evento se guardan en la misma transacción (tabla `outb
 |---|---|---|
 | `POST /cuentas` | `{ "titular": "...", "saldoInicial": 20000 }` | 201, 400 |
 | `GET /cuentas/{id}` · `/saldo` · `/movimientos` | Datos, saldo, movimientos | 200, 404 |
+| `GET /cuentas` | Lista de cuentas (sin las cerradas) | 200 |
+| `POST /cuentas/{id}/bloquear` · `/desbloquear` · `/cerrar` | Cambia el estado. Cerrar no borra la fila (queda CERRADA con su historial) y no se puede reabrir | 200, 404, 409 |
 | `POST /transferencias` + cabecera `Idempotency-Key` | `{ "origenId": 1, "destinoId": 2, "monto": 10000 }` | 201 completada o compensada, 200 duplicado, 202 en verificación, 400, 404, 409, 422, 503 |
 | `GET /transferencias/{id}` · `/historial` | Estado y cambios de la Saga | 200, 404 |
 | `GET /transferencias?cuentaId=1` | Transferencias de una cuenta | 200 |
