@@ -6,71 +6,96 @@
 <title>NubeTransfer</title>
 <style>
   :root {
-    --azul:#1d4ed8; --verde:#15803d; --verde-claro:#f0fdf4; --rojo:#b91c1c; --rojo-claro:#fef2f2;
-    --ambar:#b45309; --ambar-claro:#fffbeb; --gris:#f3f4f6; --borde:#e5e7eb; --texto:#111827; --suave:#6b7280;
+    --azul:#4f46e5; --azul-osc:#4338ca; --azul-claro:#eef2ff; --navy:#0f172a; --navy-2:#1e293b;
+    --verde:#047857; --verde-claro:#ecfdf5; --verde-borde:#a7f3d0;
+    --rojo:#be123c; --rojo-claro:#fff1f2; --rojo-borde:#fecdd3;
+    --ambar:#b45309; --ambar-claro:#fffbeb; --ambar-borde:#fde68a;
+    --gris:#f1f5f9; --borde:#e2e8f0; --texto:#0f172a; --suave:#64748b;
+    --mono:ui-monospace,"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
   }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:16px; color:var(--texto); background:#f8fafc; }
-  header { background:var(--azul); color:#fff; }
-  .cab { max-width:1150px; margin:0 auto; padding:16px 24px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
-  header h1 { margin:0; font-size:24px; }
-  header p { margin:2px 0 0; font-size:14px; opacity:.85; }
-  .servicios { display:flex; gap:6px; flex-wrap:wrap; font-size:13px; }
-  .servicios span { padding:4px 10px; border-radius:999px; background:#ffffff26; white-space:nowrap; }
-  .servicios span::before { content:"●"; margin-right:5px; color:#9ca3af; }
-  .servicios .up::before { color:#4ade80; }
-  .servicios .down { background:#b91c1c; } .servicios .down::before { color:#fecaca; }
-  main { max-width:1150px; margin:0 auto; padding:20px 24px 40px; display:grid; grid-template-columns:1fr 1fr; gap:20px; }
-  section { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:20px; min-width:0; }
+  body { margin:0; font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:15px; color:var(--texto); background:#f5f7fb; }
+  header { background:#fff; border-bottom:1px solid var(--borde); position:sticky; top:0; z-index:5; }
+  .cab { max-width:1200px; margin:0 auto; padding:14px 28px; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+  .marca { display:flex; align-items:center; gap:12px; }
+  .logo { width:38px; height:38px; border-radius:10px; background:var(--azul); color:#fff; display:grid; place-items:center; font-weight:800; font-size:15px; letter-spacing:-.5px; }
+  header h1 { margin:0; font-size:21px; font-weight:700; letter-spacing:-.3px; }
+  header h1 span { color:var(--azul); }
+  header p { margin:3px 0 0; font-family:var(--mono); font-size:11.5px; color:var(--suave); letter-spacing:.3px; }
+  .servicios { display:flex; gap:8px; flex-wrap:wrap; font-size:12.5px; }
+  .servicios span { padding:6px 12px; border-radius:8px; background:#fff; border:1px solid var(--borde); color:#334155; font-weight:600; white-space:nowrap; }
+  .servicios span::before { content:"●"; margin-right:6px; color:#94a3b8; }
+  .servicios .up { background:var(--verde-claro); border-color:var(--verde-borde); color:var(--verde); }
+  .servicios .up::before { color:#10b981; }
+  .servicios .down { background:var(--rojo-claro); border-color:var(--rojo-borde); color:var(--rojo); } .servicios .down::before { color:#f43f5e; }
+  main { max-width:1200px; margin:0 auto; padding:28px 28px 40px; display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  section { background:#fff; border:1px solid var(--borde); border-radius:16px; padding:24px 26px; min-width:0; box-shadow:0 1px 2px rgba(15,23,42,.04), 0 4px 14px rgba(15,23,42,.04); }
   section.ancho { grid-column:1 / -1; }
-  h2 { margin:0 0 4px; font-size:19px; }
-  .ayuda { margin:0 0 12px; font-size:14px; color:var(--suave); }
-  label { display:block; font-size:14px; color:#374151; margin:10px 0 4px; font-weight:600; }
-  input, select { width:100%; font-size:16px; padding:9px 11px; border:1px solid #d1d5db; border-radius:8px; background:#fff; color:var(--texto); }
-  input:focus, select:focus { outline:2px solid #93c5fd; border-color:var(--azul); }
+  h2 { margin:0 0 4px; font-size:18px; font-weight:700; letter-spacing:-.2px; }
+  .ayuda { margin:0 0 16px; font-size:13.5px; color:var(--suave); padding-bottom:14px; border-bottom:1px solid var(--borde); }
+  label { display:block; font-size:13px; color:#334155; margin:14px 0 6px; font-weight:600; }
+  input, select { width:100%; font-size:15px; padding:11px 14px; border:1px solid var(--borde); border-radius:10px; background:#fff; color:var(--texto); }
+  input.monto { font-family:var(--mono); }
+  input:focus, select:focus { outline:3px solid #c7d2fe; border-color:var(--azul); }
   .fila { display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; } .fila > div { flex:1; min-width:160px; }
-  .botones { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
-  button { font-size:15px; padding:9px 14px; border:0; border-radius:8px; background:var(--azul); color:#fff; cursor:pointer; font-weight:600; white-space:nowrap; }
-  button:hover { filter:brightness(1.1); }
-  button.sec { background:#fff; color:#374151; border:1px solid #d1d5db; }
-  button.peq { font-size:13px; padding:5px 10px; }
-  button.peligro { background:#fff; color:var(--rojo); border:1px solid #fecaca; }
-  button:disabled { opacity:.55; cursor:not-allowed; }
-  .tabla { max-height:420px; overflow:auto; border:1px solid var(--borde); border-radius:8px; margin-top:12px; }
+  .botones { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
+  button { font-size:14.5px; padding:11px 18px; border:0; border-radius:10px; background:var(--azul); color:#fff; cursor:pointer; font-weight:600; white-space:nowrap; box-shadow:0 1px 2px rgba(79,70,229,.25); }
+  button:hover { background:var(--azul-osc); }
+  #tEnviar { background:var(--navy); box-shadow:none; } #tEnviar:hover { background:var(--navy-2); }
+  button.sec { background:#fff; color:#334155; border:1px solid var(--borde); box-shadow:none; }
+  button.sec:hover { background:var(--gris); }
+  button.peq { font-size:12.5px; padding:6px 11px; border-radius:8px; }
+  button.peligro { background:#fff; color:var(--rojo); border:1px solid var(--rojo-borde); box-shadow:none; }
+  button.peligro:hover { background:var(--rojo-claro); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .tabla { max-height:420px; overflow:auto; border:1px solid var(--borde); border-radius:12px; margin-top:14px; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--borde); vertical-align:middle; }
-  th { color:var(--suave); font-weight:600; font-size:12px; text-transform:uppercase; background:#f9fafb; position:sticky; top:0; }
+  th, td { text-align:left; padding:13px 16px; border-bottom:1px solid #eef2f7; vertical-align:middle; }
+  tbody tr:last-child td { border-bottom:0; }
+  th { color:var(--suave); font-weight:700; font-size:11px; letter-spacing:.6px; text-transform:uppercase; background:#f8fafc; position:sticky; top:0; z-index:1; }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  tr.click { cursor:pointer; } tr.click:hover td { background:#f9fafb; }
-  tr.sel td { background:#eff6ff !important; }
+  td.num { font-family:var(--mono); }
+  #listaCuentas td:nth-child(2) { font-family:var(--mono); font-size:13px; color:#334155; }
+  #listaCuentas td:nth-child(3) { font-weight:600; }
+  #listaCuentas td:first-child { color:var(--suave); font-family:var(--mono); }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#f8fafc; }
+  tr.sel td { background:var(--azul-claro) !important; }
   tr.nuevo td { background:#fefce8; font-weight:600; }
   td.acciones { text-align:right; white-space:nowrap; } td.acciones button + button { margin-left:6px; }
-  .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
-  .b-verde { background:var(--verde-claro); color:var(--verde); } .b-rojo { background:var(--rojo-claro); color:var(--rojo); }
-  .b-ambar { background:var(--ambar-claro); color:var(--ambar); } .b-gris { background:var(--gris); color:#374151; }
-  .caja { margin-top:14px; border-radius:10px; padding:12px 14px; border:1px solid; font-size:14px; }
-  .caja.verde { background:var(--verde-claro); border-color:#bbf7d0; } .caja.rojo { background:var(--rojo-claro); border-color:#fecaca; }
-  .caja.ambar { background:var(--ambar-claro); border-color:#fde68a; } .caja.gris { background:var(--gris); border-color:var(--borde); }
-  .caja b.tit { display:block; font-size:16px; margin-bottom:4px; } .caja p { margin:4px 0; }
-  details { margin-top:8px; font-size:13px; } summary { cursor:pointer; color:var(--suave); }
-  pre { margin:6px 0 0; padding:10px; background:#fff; border:1px solid var(--borde); border-radius:6px; font-size:12px; white-space:pre-wrap; word-break:break-word; max-height:240px; overflow:auto; }
+  .badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; letter-spacing:.3px; white-space:nowrap; border:1px solid transparent; }
+  .badge::before { content:""; width:6px; height:6px; border-radius:50%; background:currentColor; }
+  .b-verde { background:var(--verde-claro); color:var(--verde); border-color:var(--verde-borde); }
+  .b-rojo { background:var(--rojo-claro); color:var(--rojo); border-color:var(--rojo-borde); }
+  .b-ambar { background:var(--ambar-claro); color:var(--ambar); border-color:var(--ambar-borde); }
+  .b-gris { background:var(--gris); color:#334155; border-color:var(--borde); }
+  .caja { margin-top:16px; border-radius:12px; padding:14px 16px; border:1px solid; font-size:14px; }
+  .caja.verde { background:var(--verde-claro); border-color:var(--verde-borde); } .caja.rojo { background:var(--rojo-claro); border-color:var(--rojo-borde); }
+  .caja.ambar { background:var(--ambar-claro); border-color:var(--ambar-borde); } .caja.gris { background:#f8fafc; border-color:var(--borde); }
+  .caja b.tit { display:block; font-size:15.5px; margin-bottom:4px; } .caja p { margin:4px 0; }
+  details { margin-top:10px; font-size:13px; } summary { cursor:pointer; color:var(--suave); }
+  pre { margin:8px 0 0; padding:14px 16px; background:var(--navy); color:#a7f3d0; border:0; border-radius:12px; font-family:var(--mono); font-size:12px; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; }
   .vacio { color:var(--suave); font-size:14px; }
-  .linea { list-style:none; margin:8px 0 0; padding:0; }
-  .linea li { position:relative; padding:0 0 10px 22px; }
-  .linea li::before { content:""; position:absolute; left:3px; top:5px; width:10px; height:10px; border-radius:50%; background:var(--azul); }
-  .linea li small { color:var(--suave); margin-left:6px; }
-  .resumen { display:flex; gap:10px; align-items:baseline; flex-wrap:wrap; margin:4px 0 8px; }
-  .resumen .saldo { font-size:28px; font-weight:800; }
-  footer { max-width:1150px; margin:0 auto; padding:0 24px 30px; font-size:13px; color:var(--suave); }
-  @media (max-width:860px) { main { grid-template-columns:1fr; } }
+  .linea { list-style:none; margin:10px 0 0; padding:0; counter-reset:paso; }
+  .linea li { position:relative; padding:10px 12px 10px 46px; margin-bottom:8px; background:#fff; border:1px solid var(--borde); border-radius:10px; counter-increment:paso; }
+  .linea li::before { content:counter(paso); position:absolute; left:12px; top:50%; transform:translateY(-50%); width:24px; height:24px; border-radius:50%; background:var(--azul-claro); color:var(--azul); font-size:12px; font-weight:700; display:grid; place-items:center; }
+  .linea li small { color:var(--suave); margin-left:6px; font-family:var(--mono); font-size:11.5px; }
+  #detalle .resumen, #detalle table, #detalle .caja { color:var(--texto); }
+  #detalle th, #detalle td { padding:10px 10px; } #detalle td:first-child { font-family:var(--mono); font-size:12.5px; }
+  .resumen { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:6px 0 12px; }
+  .resumen .saldo { font-size:30px; font-weight:700; font-family:var(--mono); letter-spacing:-.5px; }
+  footer { max-width:1200px; margin:0 auto; padding:0 28px 30px; font-size:12.5px; color:var(--suave); }
+  @media (max-width:860px) { main { grid-template-columns:1fr; padding:18px 14px 30px; } .cab { padding:12px 14px; } }
 </style>
 </head>
 <body>
 <header>
   <div class="cab">
-    <div>
-      <h1>NubeTransfer</h1>
-      <p>Simulador de transferencias bancarias · cuentas y montos 100% ficticios</p>
+    <div class="marca">
+      <div class="logo">NT</div>
+      <div>
+      <h1>Nube<span>Transfer</span></h1>
+      <p>Banco Dijkstra</p>
+      </div>
     </div>
     <div class="servicios" title="Estado de cada componente, se revisa cada 10 segundos">
       <span id="s-gateway">Gateway</span><span id="s-cuentas">Cuentas</span>
@@ -176,11 +201,15 @@ document.querySelectorAll("input.monto").forEach((el) => el.addEventListener("in
 }));
 
 // ---------------------------------------------------------------- estado de los servicios
+let cuentasAbajoAntes = false;
 async function revisarServicios() {
   const marca = (id, up) => { $(id).className = up ? "up" : "down"; };
   const [g, c, t, a] = await Promise.all([api("GET", "/health"), api("GET", "/cuentas/1/saldo"),
     api("GET", "/transferencias/00000000-0000-0000-0000-000000000000"), api("GET", "/auditoria/eventos?transferId=00000000-0000-0000-0000-000000000000")]);
-  marca("s-gateway", g.ok); marca("s-cuentas", c.status === 200 || c.status === 404);
+  const cuentasArriba = c.status === 200 || c.status === 404;
+  marca("s-gateway", g.ok); marca("s-cuentas", cuentasArriba);
+  if (cuentasArriba && cuentasAbajoAntes) { await cargarCuentas(); if (seleccionada) verDetalle(seleccionada); }
+  cuentasAbajoAntes = !cuentasArriba;
   marca("s-transferencias", t.status === 404 || t.status === 200); marca("s-auditoria", a.ok);
 }
 
@@ -279,10 +308,39 @@ async function transferir(repetir) {
   else html = caja("rojo", "Transferencia rechazada", `<p>${esc(msg(t, r.status))} No se movió dinero.</p>`);
   const tid = t.id || t.transferId;
   if (tid) html = html.replace(/<\/div>$/, await lineaTiempo(tid) + "</div>");
-  $("tRes").innerHTML = html + tecnico(r);
+  $("tRes").innerHTML = html + (r.status === 503 && tid ? `<p class="vacio" id="tEspera">Revisando cada 5 segundos si el servicio volvió…</p>` : "") + tecnico(r);
+  seguimiento = r.status === 503 && tid ? String(tid) : null;
+  if (seguimiento) seguirPendiente(seguimiento, p, tecnico(r));
   await cargarCuentas();
   verDetalle(p.origen);
   if (tid) { ultimaTid = String(tid); [2000, 5000, 10000].forEach((ms) => setTimeout(verAuditoria, ms)); }
+}
+
+// Una transferencia que quedo en espera (503) se completa sola cuando el servicio vuelve: se sigue hasta su estado final
+let seguimiento = null;
+async function seguirPendiente(tid, p, detalleOriginal) {
+  const inicio = Date.now();
+  while (seguimiento === tid && Date.now() - inicio < 10 * 60 * 1000) {
+    await new Promise((ok) => setTimeout(ok, 5000));
+    if (seguimiento !== tid) return;
+    const r = await api("GET", "/transferencias/" + tid);
+    const t = r.ok ? r.datos : null;
+    if (!t || !["COMPLETADA", "RECHAZADA", "COMPENSADA"].includes(t.estado)) {
+      const el = $("tEspera"); if (el) el.textContent = `Todavía en espera (${Math.round((Date.now() - inicio) / 1000)} s). Revisando cada 5 segundos si el servicio volvió…`;
+      continue;
+    }
+    const nombre = (id) => { const c = cuentas.find((x) => x.id === id); return c ? `${c.numero} (${c.titular})` : "N° " + id; };
+    let html;
+    if (t.estado === "COMPLETADA") html = caja("verde", "El servicio volvió: transferencia completada",
+      `<p>La transferencia que estaba en espera se terminó sola (job de recuperación): se transfirieron <b>${clp(t.monto)}</b> desde ${esc(nombre(p.origen))} hacia ${esc(nombre(p.destino))}.</p>`);
+    else if (t.estado === "COMPENSADA") html = caja("ambar", "El servicio volvió: el dinero fue devuelto", `<p>${esc(MENSAJES[t.codigoError] || t.motivo)} El sistema devolvió el monto al origen (compensación).</p>`);
+    else html = caja("rojo", "El servicio volvió: transferencia rechazada", `<p>${esc(MENSAJES[t.codigoError] || t.motivo)} No se movió dinero.</p>`);
+    html = html.replace(/<\/div>$/, await lineaTiempo(tid) + "</div>");
+    $("tRes").innerHTML = html + detalleOriginal.replace("Detalle técnico", "Detalle técnico de la primera respuesta");
+    seguimiento = null; ultimaTid = tid;
+    await cargarCuentas(); verDetalle(seleccionada || p.origen); verAuditoria(); revisarServicios();
+    return;
+  }
 }
 
 let ultimaTid = null;
