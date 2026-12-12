@@ -43,6 +43,7 @@
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   tr.click { cursor:pointer; } tr.click:hover td { background:#f9fafb; }
   tr.sel td { background:#eff6ff !important; }
+  tr.nuevo td { background:#fefce8; font-weight:600; }
   td.acciones { text-align:right; white-space:nowrap; } td.acciones button + button { margin-left:6px; }
   .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
   .b-verde { background:var(--verde-claro); color:var(--verde); } .b-rojo { background:var(--rojo-claro); color:var(--rojo); }
@@ -122,9 +123,9 @@
 
   <!-- 4. AUDITORIA -->
   <section class="ancho">
-    <h2>Auditoría de la última transferencia</h2>
-    <p class="ayuda">Eventos que el servicio de transferencias publica en la cola Amazon SQS y que el servicio de auditoría recibe y guarda. Llegan unos segundos después.</p>
-    <div id="auditoria" class="vacio">Aún no se ha hecho una transferencia.</div>
+    <h2>Auditoría</h2>
+    <p class="ayuda">Cada transferencia publica un evento en la cola Amazon SQS; el servicio de auditoría lo recibe y lo guarda. Aquí se ven los últimos eventos de las cuentas de la lista (se actualiza solo; la última transferencia aparece resaltada).</p>
+    <div id="auditoria" class="vacio">Cargando…</div>
   </section>
 </main>
 <footer>Proyecto Cloud Banking Lab · UTEM · Equipo Dijkstra. Todas las llamadas pasan por el gateway Nginx (entrada única) hacia los microservicios en AWS.</footer>
@@ -281,18 +282,23 @@ async function transferir(repetir) {
   $("tRes").innerHTML = html + tecnico(r);
   await cargarCuentas();
   verDetalle(p.origen);
-  if (tid) { $("auditoria").innerHTML = `<span class="vacio">Esperando eventos de la transferencia ${esc(String(tid).slice(0, 8))}…</span>`;
-             [3000, 8000, 15000].forEach((ms) => setTimeout(() => verAuditoria(tid), ms)); }
+  if (tid) { ultimaTid = String(tid); [2000, 5000, 10000].forEach((ms) => setTimeout(verAuditoria, ms)); }
 }
 
-async function verAuditoria(tid) {
-  const r = await api("GET", "/auditoria/eventos?transferId=" + encodeURIComponent(tid));
+let ultimaTid = null;
+const EVENTO = { TransferenciaCompletada:["Completada","b-verde"], TransferenciaRechazada:["Rechazada","b-rojo"], TransferenciaCompensada:["Compensada (dinero devuelto)","b-ambar"] };
+async function verAuditoria() {
+  const r = await api("GET", "/auditoria/eventos");
   if (!r.ok) { $("auditoria").innerHTML = `<span class="vacio">${esc(msg(r.datos, r.status))}</span>`; return; }
-  if (!r.datos.length) { $("auditoria").innerHTML = `<span class="vacio">Aún no llegan eventos de la transferencia ${esc(String(tid).slice(0, 8))}… (la cola los entrega en unos segundos)</span>`; return; }
-  $("auditoria").innerHTML = `<div class="tabla"><table><thead><tr><th>Recibido</th><th>Evento (desde SQS)</th><th>Transferencia</th><th class="num">Monto</th><th>Estado</th><th class="num">Veces recibido</th></tr></thead><tbody>` +
-    r.datos.map((e) => `<tr><td>${hora(e.recibidoEn)}</td><td><b>${esc(e.tipo)}</b></td><td>${esc(String(e.transferId).slice(0, 8))}…</td>` +
-                       `<td class="num">${e.payload?.monto != null ? clp(e.payload.monto) : ""}</td><td>${e.payload?.estado ? badge(e.payload.estado) : ""}</td>` +
-                       `<td class="num">${esc(e.vecesRecibido)}</td></tr>`).join("") + `</tbody></table></div>`;
+  const visibles = new Set(cuentas.map((c) => c.id));
+  const num = (id) => { const c = cuentas.find((x) => x.id === id); return c ? `${c.numero} (${c.titular})` : "N° " + id; };
+  const lista = r.datos.filter((e) => visibles.has(e.payload?.origenId) && visibles.has(e.payload?.destinoId)).slice(0, 30);
+  if (!lista.length) { $("auditoria").innerHTML = `<span class="vacio">Aún no hay eventos de estas cuentas. Haz una transferencia y aparecerá aquí en unos segundos.</span>`; return; }
+  $("auditoria").innerHTML = `<div class="tabla" style="max-height:360px"><table><thead><tr><th>Recibido</th><th>Evento</th><th>Desde</th><th>Hacia</th><th class="num">Monto</th><th class="num">Veces recibido</th></tr></thead><tbody>` +
+    lista.map((e) => { const [txt, cls] = EVENTO[e.tipo] || [e.tipo, "b-gris"]; const p = e.payload || {};
+      return `<tr class="${String(e.transferId) === ultimaTid ? "nuevo" : ""}" title="${esc(p.motivo || "")}"><td>${fecha(e.recibidoEn)}</td><td><span class="badge ${cls}">${esc(txt)}</span></td>` +
+             `<td>${esc(num(p.origenId))}</td><td>${esc(num(p.destinoId))}</td><td class="num">${p.monto != null ? clp(p.monto) : ""}</td><td class="num">${esc(e.vecesRecibido)}</td></tr>`; }).join("") +
+    `</tbody></table></div><p class="vacio" style="margin-top:6px">"Veces recibido": cuántas veces llegó el mismo evento desde la cola. Si llega repetido, la auditoría lo guarda una sola vez.</p>`;
 }
 
 // ---------------------------------------------------------------- eventos
@@ -311,8 +317,9 @@ $("detalle").onclick = async (e) => {
   $("pasos").innerHTML = caja("gris", "Pasos de la transferencia " + esc(tr.dataset.transf.slice(0, 8)) + "…", await lineaTiempo(tr.dataset.transf));
 };
 
-cargarCuentas(); revisarServicios();
+cargarCuentas().then(verAuditoria); revisarServicios();
 setInterval(revisarServicios, 10000);
+setInterval(verAuditoria, 15000);
 </script>
 </body>
 </html>
